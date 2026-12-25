@@ -118,7 +118,10 @@ async function file(path: string, accept: string, res: ServerResponse) {
   res.writeHead(200, {
     'content-type': found.type,
     'content-length': body.length,
-    'cache-control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache',
+    // Without no-transform Cloudflare slips its own visitor counter into the page.
+    'cache-control': path.startsWith('/assets/')
+      ? 'public, max-age=31536000, immutable'
+      : 'no-cache, no-transform',
     vary: 'accept-encoding',
     ...(how && { 'content-encoding': how }),
   });
