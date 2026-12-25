@@ -1,7 +1,7 @@
 // What you see from there, looking towards the Sun.
-import { HOUSE } from './around';
+import { EYE, HOUSE } from './around';
 import type { Sky } from './eclipse';
-import { inFront, type Day } from './judge';
+import { inFront, look, type Day, type Look } from './judge';
 import { clamp, fit, mix, RAD, type Scene } from './scene';
 import { wallHeight } from './tiles';
 
@@ -177,23 +177,32 @@ function sketch(
         const [ca, sa] = [Math.cos(turn), Math.sin(turn)];
         const one = Math.abs(gx * ca + gy * sa) > Math.abs(gy * ca - gx * sa);
         const along = one ? Y * ca - X * sa : X * ca + Y * sa;
-        const wall = ink(lit.wall, one ? 1 : 0.86, haze);
+        // Darker towards the ground, so that a wall that fills the picture still has a foot and a top.
+        const wall = Array.from({ length: 12 }, (_, i) =>
+          ink(lit.wall, (one ? 1 : 0.86) * (0.8 + 0.02 * i), haze),
+        );
         const edge = ink(lit.wall, one ? 1.08 : 0.94, haze);
         const f = along / 3 - Math.floor(along / 3);
         const pane = !scene.old && !inside && size > 2.6 && f > 0.32 && f < 0.7;
         const dim = ink(lit.pane, 1, haze);
+        const dark = ink(lit.pane, 0.7, haze);
         const lamp = ink(lit.lamp, 1, haze);
+        const bay = Math.floor(along / 3);
+        // A door here and there says how big it all is.
+        const door = pane && f > 0.36 && f < 0.66 && bumps(bay * 5.75, 9) > 0.55;
         for (let j = y; j < free; j++) {
           const up = at * rise[j] + eye - z;
           const v = up / 3.1 - Math.floor(up / 3.1);
           px[j * W + x] =
             up > size - 0.35
               ? edge
-              : pane && up < size - 0.8 && v > 0.3 && v < 0.75
-                ? bumps(Math.floor(along / 3) * 7.25, Math.floor(up / 3.1) * 5.25 + 3) > 0.66
-                  ? lamp
-                  : dim
-                : wall;
+              : door && up < 2.2
+                ? dark
+                : pane && !(door && up < 3.1) && up < size - 0.8 && v > 0.3 && v < 0.75
+                  ? bumps(bay * 7.25, Math.floor(up / 3.1) * 5.25 + 3) > 0.66
+                    ? lamp
+                    : dim
+                  : wall[clamp((up * 1.2) | 0, 0, 11)];
         }
         if (y < free) free = y;
       }
@@ -228,16 +237,24 @@ function sketch(
   return page;
 }
 
-/** How much sky fits: enough to have the Sun near the top, but under the buttons, and the ground below. */
-const span = (day: Day, h: number) =>
-  Math.max(clamp(day.local.altitude + 22, 46, 104), (day.local.altitude + 7) / (1 - 78 / Math.max(h, 200)));
+/** How many degrees fit below the horizon and above it: the Sun near the top, but under the buttons. Behind a wall, all of the wall. */
+function frame({ local }: Day, h: number, { angle, thing }: Look) {
+  const wall = thing?.kind === HOUSE ? clamp((angle - local.altitude + 4) / 8, 0, 1) : 0;
+  const below = thing ? mix(7, clamp(Math.atan(EYE / thing.far) / RAD + 2, 7, 15), wall) : 7;
+  const above = Math.max(
+    clamp(local.altitude + 22, 46, 104) - 7,
+    (local.altitude + below) / (1 - 78 / Math.max(h, 200)) - below,
+  );
+  return { below, span: below + (wall ? clamp(angle + 12, above, 97) : above) };
+}
 
 export function drawSky(canvas: HTMLCanvasElement, scene: Scene) {
   const { c, w, h, r } = fit(canvas);
   const { day, when, hills, around } = scene;
-  const deg = h / span(day, h);
-  const flat = h - 7 * deg;
   const now = day.sun(when);
+  const { below, span } = frame(day, h, look(around, scene.x, scene.y, day.local.azimuth));
+  const deg = h / span;
+  const flat = h - below * deg;
   // Turned to the dark; it only follows the Sun when it would leave the picture.
   const middle = day.local.azimuth;
   const off = ((now.azimuth - middle + 540) % 360) - 180;
@@ -261,9 +278,11 @@ export function drawSky(canvas: HTMLCanvasElement, scene: Scene) {
   c.fillStyle = g;
   c.fillRect(0, 0, w, h);
 
-  // Every position that day, a quarter of an hour apart.
   const R = clamp(3.1 * deg, 9, 26);
-  if (day.local.kind !== 'none') {
+  const [mx, my] = [sx(now.azimuth), sy(now.altitude)];
+  /** Every position that day, a quarter of an hour apart. */
+  const track = (alpha: number) => {
+    if (day.local.kind === 'none') return;
     const quarter = 900e3;
     for (
       let t = day.local.max - Math.floor((day.local.max - day.from) / quarter) * quarter;
@@ -271,34 +290,34 @@ export function drawSky(canvas: HTMLCanvasElement, scene: Scene) {
       t += quarter
     ) {
       const s = day.sun(t);
-      const gap = Math.hypot(sx(s.azimuth) - sx(now.azimuth), sy(s.altitude) - sy(now.altitude));
-      if (gap > R * 1.1 && s.altitude > -2)
-        sun(c, sx(s.azimuth), sy(s.altitude), R * 0.42, s, total ? 0.55 : 0.75);
+      const gap = Math.hypot(sx(s.azimuth) - mx, sy(s.altitude) - my);
+      if (gap > R * 1.1 && s.altitude > -2) sun(c, sx(s.azimuth), sy(s.altitude), R * 0.42, s, alpha);
     }
-  }
-  const [mx, my] = [sx(now.azimuth), sy(now.altitude)];
-  if (total) {
-    const glow = c.createRadialGradient(mx, my, R * 0.9, mx, my, R * 3.6);
-    glow.addColorStop(0, '#fffdf4');
-    glow.addColorStop(0.12, '#ffeec4cc');
-    glow.addColorStop(0.45, '#ffdca044');
-    glow.addColorStop(1, '#ffdca000');
+  };
+  const shine = (alpha: number) => {
+    const glow = c.createRadialGradient(mx, my, R * (total ? 0.9 : 0.6), mx, my, R * (total ? 3.6 : 2.6));
+    if (total) {
+      glow.addColorStop(0, '#fffdf4');
+      glow.addColorStop(0.12, '#ffeec4cc');
+      glow.addColorStop(0.45, '#ffdca044');
+      glow.addColorStop(1, '#ffdca000');
+    } else {
+      glow.addColorStop(0, '#fff3c8aa');
+      glow.addColorStop(1, '#fff3c800');
+    }
+    c.globalAlpha = alpha;
     c.fillStyle = glow;
-    c.beginPath();
-    c.arc(mx, my, R * 3.6, 0, 7);
-    c.fill();
-    c.fillStyle = '#120d2b';
-    c.beginPath();
-    c.arc(mx, my, R, 0, 7);
-    c.fill();
-  } else {
-    const glow = c.createRadialGradient(mx, my, R * 0.6, mx, my, R * 2.6);
-    glow.addColorStop(0, '#fff3c8aa');
-    glow.addColorStop(1, '#fff3c800');
-    c.fillStyle = glow;
-    c.fillRect(mx - R * 3, my - R * 3, R * 6, R * 6);
-    sun(c, mx, my, R, now, 1);
-  }
+    c.fillRect(mx - R * 4, my - R * 4, R * 8, R * 8);
+    if (total) {
+      c.fillStyle = '#120d2b';
+      c.beginPath();
+      c.arc(mx, my, R, 0, 7);
+      c.fill();
+    } else sun(c, mx, my, R, now, alpha);
+    c.globalAlpha = 1;
+  };
+  track(total ? 0.55 : 0.75);
+  shine(1);
 
   // Far hills, then everything in the neighbourhood, one thin slice of the view at a time.
   const skyline = (az: number) => Math.max(hills ? hills.angle(az) : 0, -1);
@@ -308,10 +327,42 @@ export function drawSky(canvas: HTMLCanvasElement, scene: Scene) {
   for (let x = 0; x <= w + 4; x += 4) c.lineTo(x, sy(skyline(aim + (x - w / 2) / deg)));
   c.lineTo(w, h);
   c.fill();
+  const front = inFront(around, hills, day, scene.x, scene.y, when);
+  // It may be taller than that: how much taller, where it matters.
+  if (front.look.most > now.altitude && front.look.angle < now.altitude) {
+    const wide = 26;
+    const veil = c.createLinearGradient(mx - wide * deg, 0, mx + wide * deg, 0);
+    const [r1, g1, b1] = tint(PAINT.wall[0], PAINT.wall[1], night).map(Math.round);
+    for (const [at, alpha] of [
+      [0, 0],
+      [0.3, 0.6],
+      [0.7, 0.6],
+      [1, 0],
+    ])
+      veil.addColorStop(at, `rgb(${r1} ${g1} ${b1} / ${alpha})`);
+    c.fillStyle = veil;
+    c.beginPath();
+    c.moveTo(mx - wide * deg, h);
+    // Nobody measured that edge, so it is a soft one: every point is the middle of what is around it.
+    const near = 7;
+    const tops = Array.from({ length: 2 * (wide + near) + 1 }, (_, i) =>
+      Math.max(-1, look(around, scene.x, scene.y, now.azimuth + i - wide - near).most),
+    );
+    for (let i = 0; i <= 2 * wide; i++) {
+      const part = tops.slice(i, i + 2 * near + 1);
+      c.lineTo(mx + (i - wide) * deg, sy(part.reduce((a, b) => a + b) / part.length));
+    }
+    c.lineTo(mx + wide * deg, h);
+    c.fill();
+  }
   c.drawImage(sketch(scene, w, h, scene.busy ? 1 : Math.min(r, 2), deg, flat, aim, night), 0, 0, w, h);
-  // Behind something: say where it is all the same.
-  const { thing, hill, look } = inFront(around, hills, day, scene.x, scene.y, when);
-  if (thing || hill || now.altitude < Math.max(look.angle, skyline(now.azimuth)) + 2) {
+  // Behind something: say where it is all the same, as if one could look through.
+  const { thing, hill } = front;
+  if (thing || hill || now.altitude < Math.max(front.look.angle, skyline(now.azimuth)) + 2) {
+    if (thing || hill) {
+      track(0.22);
+      shine(0.4);
+    }
     c.setLineDash([5, 5]);
     c.lineWidth = 2.5;
     c.strokeStyle = '#ffce7a';
