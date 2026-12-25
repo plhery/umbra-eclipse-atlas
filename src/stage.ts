@@ -13,6 +13,7 @@ import type { Atlas, Place } from './places';
 import { clamp, fit, mix, RAD, type Scene } from './scene';
 import type { Skies } from './skies';
 import { ancient, standNear } from './stands';
+import { loadTides, type Tides } from './tides';
 import { drawSky } from './view';
 import { say, type Known, type Said } from './words';
 
@@ -85,6 +86,8 @@ export class Stage {
   /** Still on the dot of a hotel, which is often its roof, or of a beach, which is often the sea. */
   private snap: boolean;
   private old = false;
+  /** Whether the sea is in on the beach here. */
+  private tides: Tides | null = null;
   private light = true;
   /** Undefined until they arrive, null when they never will. */
   private skies: Skies | null | undefined;
@@ -115,6 +118,13 @@ export class Stage {
       (old) => {
         this.old = old;
         if (old) this.draw();
+      },
+      () => {},
+    );
+    loadTides(eclipse.date).then(
+      (tides) => {
+        this.tides = tides;
+        this.draw();
       },
       () => {},
     );
@@ -291,6 +301,7 @@ export class Stage {
       this.out,
       this.exit?.r,
       this.exit === null ? this.stand : null,
+      this.tides?.(lat, lon),
     );
     if (told.act !== 'move' && told.act !== 'stand') this.exit = undefined;
     if (

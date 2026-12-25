@@ -112,6 +112,24 @@ describe('the answer in words', () => {
       'Hardly ever sunny.',
       'Sunny nearly every year.',
     ]);
+    // The tide takes the place of the clouds, and says nothing where one can't stand and see anyway.
+    const beach = (answer: Partial<Answer>) =>
+      say(
+        estepona,
+        of('2027-08-02'),
+        { ...free, ...answer },
+        'yes',
+        'Europe/Madrid',
+        0,
+        13,
+        null,
+        null,
+        null,
+        null,
+        true,
+      );
+    expect(beach({}).line).toMatch(/from 10:4\d\. High tide: the beach may be narrow\.$/);
+    expect(beach({ on: 'water' }).line).not.toMatch(/tide/);
     expect(tell({}, 'soon')).toMatchObject({ big: 'Looking…', act: 'wait' });
     for (const said of [
       tell({}, 'no'),

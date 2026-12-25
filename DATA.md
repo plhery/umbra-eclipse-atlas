@@ -4,20 +4,20 @@ Terms read on 24 and 25 December 2026. Quotes are word for word; "not stated" me
 
 ## In short
 
-| Source                                          | Used for                        | Asked by              | On a public site                                                              |
-| ----------------------------------------------- | ------------------------------- | --------------------- | ----------------------------------------------------------------------------- |
-| [Our own copy](#our-own-copy)                   | buildings, roads, water, search | our server            | Yes, with credit and an offer of how it is made. The two of 2027, so far       |
-| [Overture Maps tiles](#overture-maps)           | making the copy                 | us, once per path     | Not asked by the site: "Don't use these tiles in production."                 |
-| [Meta and WRI trees](#trees)                    | tree heights                    | our server            | Yes, with credit                                                              |
-| [Google Open Buildings](#google-open-buildings) | building heights                | our server            | Yes, with credit                                                              |
-| [Terrain Tiles](#hills)                         | hills                           | our server, kept      | Yes, with credit                                                              |
-| [PNOA, Spain](#aerial-photo-of-spain)           | photo                           | the visitor's browser | Yes, with credit next to the photo                                            |
-| [OpenFreeMap](#map)                             | the map close by, its letters   | the visitor's browser | Yes, business too; no promise that it stays                                   |
-| [Natural Earth](#map)                           | the map from far away           | nobody, it is a file  | Yes, public domain                                                            |
-| [Google Street View](#street-view)              | a link that opens in a new tab  | nobody, until clicked | Yes, no key                                                                   |
-| [Esri World Imagery](#esri-world-imagery)       | nothing                         | nobody                | **No, switched off**                                                          |
+| Source                                          | Used for                        | Asked by              | On a public site                                                         |
+| ----------------------------------------------- | ------------------------------- | --------------------- | ------------------------------------------------------------------------ |
+| [Our own copy](#our-own-copy)                   | buildings, roads, water, search | our server            | Yes, with credit and an offer of how it is made. The two of 2027, so far |
+| [Overture Maps tiles](#overture-maps)           | making the copy                 | us, once per path     | Not asked by the site: "Don't use these tiles in production."            |
+| [Meta and WRI trees](#trees)                    | tree heights                    | our server            | Yes, with credit                                                         |
+| [Google Open Buildings](#google-open-buildings) | building heights                | our server            | Yes, with credit                                                         |
+| [Terrain Tiles](#hills)                         | hills                           | our server, kept      | Yes, with credit                                                         |
+| [PNOA, Spain](#aerial-photo-of-spain)           | photo                           | the visitor's browser | Yes, with credit next to the photo                                       |
+| [OpenFreeMap](#map)                             | the map close by, its letters   | the visitor's browser | Yes, business too; no promise that it stays                              |
+| [Natural Earth](#map)                           | the map from far away           | nobody, it is a file  | Yes, public domain                                                       |
+| [Google Street View](#street-view)              | a link that opens in a new tab  | nobody, until clicked | Yes, no key                                                              |
+| [Esri World Imagery](#esri-world-imagery)       | nothing                         | nobody                | **No, switched off**                                                     |
 
-Nothing here needs an account, a key or money today. Used once, to prepare the site: [ERA5](#weather), [GeoNames](#towns), [Overpass](#openstreetmap-by-way-of-overpass), [NASA and IMCCE](#eclipse-times).
+Nothing here needs an account, a key or money today. Used once, to prepare the site: [ERA5](#weather), [EOT20](#tides), [GeoNames](#towns), [Overpass](#openstreetmap-by-way-of-overpass), [NASA and IMCCE](#eclipse-times).
 
 What a visitor's browser contacts: our server, OpenFreeMap, and IGN for the photo when looking at Spain. The two see an IP address and which part of the map is on screen. On the public address it also tells our own Umami that somebody came, which of six things they did and whether it was busy (`src/count.ts`): never a place, a search or a coordinate. No cookies, and nothing at all for browsers that ask not to be tracked. `about.html` says all this to visitors.
 
@@ -102,6 +102,10 @@ Off. We found no page that allows its photos on a public site without an account
 ### Weather
 
 ERA5, Copernicus Climate Change Service, 2006 to 2025, read from [Google's copy](https://github.com/google-research/arco-era5). CC BY ([dataset](https://cds.climate.copernicus.eu/datasets/reanalysis-era5-single-levels)). Business use needs the credit: "contains modified Copernicus Climate Change Service information". Neither the European Commission nor ECMWF is responsible for what we make of it.
+
+### Tides
+
+[EOT20](https://doi.org/10.17882/79489), DGFI-TUM (Hart-Davis and others, 2021), CC BY 4.0: the level of the sea at the hour of an eclipse, once per copy (`data/tides.py`, `data/tides.ts`). Our sums give the same level as [Neaps](https://github.com/neaps) from the same constituents, within 12 cm at ten gauges of both paths. Only the coast around Las Grutas has high water, 2.3 m above the middle, at that hour: a metre is what we call high. The beaches there are OpenStreetMap's.
 
 ### Towns
 

@@ -154,6 +154,8 @@ export function say(
   step: number | null = null,
   /** The nearest good place, in kilometres, when there is no such spot within a walk. */
   stand: { name: string; far: number } | null = null,
+  /** Whether the sea is in on the beach there. */
+  tide = false,
 ): Said {
   const ring = eclipse.kind === 'ring';
   const what = ring ? 'ring' : 'dark';
@@ -239,7 +241,9 @@ export function say(
       : clear !== null && clear < SUNNY
         ? 'Yes, if the clouds let you.'
         : 'You’ll see it.',
-    line: until ? `${main} The start is hidden until ${clock(until, zone)}.` : `${main}${weather(clear)}`,
+    line: until
+      ? `${main} The start is hidden until ${clock(until, zone)}.`
+      : `${main}${tide ? ' High tide: the beach may be narrow.' : weather(clear)}`,
     // Few people can stand up there: the ground next to it comes first.
     act: roof ? act : 'sure',
   };
