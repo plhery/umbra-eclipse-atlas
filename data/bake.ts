@@ -2,14 +2,11 @@
  * Turns the raw downloads into what the site loads:
  *   src/data/places.json          towns to search and to print on the map
  *   src/data/<eclipse date>.json  usual weather along the path, and towns worth suggesting
- *   src/data/spots/<date>.json    named peaks, capes, beaches and castles along the path
- *   data/build/towns.json         the suggested towns, for data/ground.py
  *
- * Usage: node data/bake.ts   (after data/clouds.py; GeoNames files go in data/raw)
+ * Usage: node data/bake.ts && node data/rooms.ts   (after data/clouds.py; GeoNames files go in data/raw)
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { ECLIPSES, localEclipse, pathMargin } from '../src/eclipse.ts';
-import { km } from '../src/geo.ts';
 import { SUGGEST } from './suggest.ts';
 
 const here = new URL('.', import.meta.url);
@@ -44,6 +41,7 @@ const ENGLISH: Record<string, string> = {
   'Sūhāj,EG': 'Sohag',
   'Chefchaouene,MA': 'Chefchaouen',
   'Chefchaouen,MA': 'Chefchaouen',
+  'Chui,UY': 'Chuy',
 };
 /** GeoNames keeps scholarly accents (Samālūţ) nobody writes on a map. */
 const plain = (name: string, country: string) =>
@@ -123,8 +121,8 @@ const wanted = new Set(
     Object.entries(by).flatMap(([c, l]) => l.map((n) => `${bare(n)},${c}`)),
   ),
 );
-/** The two eclipses everybody is asking about get every village; the others get towns. */
-const VILLAGES = ['2027-08-02', '2028-07-22'];
+/** The eclipses people are asking about get every village; the others get towns. */
+const VILLAGES = ['2027-02-06', '2027-08-02', '2028-07-22'];
 for (const [file, small] of [
   ['cities15000.txt', false],
   ['cities500.txt', true],
@@ -161,9 +159,47 @@ for (const [file, small] of [
       zone: r[17],
     });
   }
+/** Beach towns GeoNames counts nobody in, from OpenStreetMap: they are where people will go in February 2027. */
+const MISSED: [name: string, country: string, lat: number, lon: number, people: number, zone: string][] = [
+  ['Las Grutas', 'AR', -40.8031, -65.0812, 4487, 'America/Argentina/Salta'],
+  ['Punta del Diablo', 'UY', -34.0449, -53.5398, 2014, 'America/Montevideo'],
+  ['La Pedrera', 'UY', -34.5915, -54.1269, 315, 'America/Montevideo'],
+  ['José Ignacio', 'UY', -34.8448, -54.6377, 148, 'America/Montevideo'],
+  ['Cabo Polonio', 'UY', -34.4029, -53.7825, 128, 'America/Montevideo'],
+  ['Ada Foah', 'GH', 5.7816, 0.6332, 0, 'Africa/Accra'],
+  ['Kokrobite', 'GH', 5.4977, -0.3649, 0, 'Africa/Accra'],
+  ['Busua', 'GH', 4.8067, -1.9389, 0, 'Africa/Accra'],
+  ['Assinie-Mafia', 'CI', 5.1351, -3.2917, 0, 'Africa/Abidjan'],
+];
+for (const [name, country, lat, lon, people, zone] of MISSED)
+  towns.push({ name, also: '', lat, lon, country, people, zone });
 towns.sort((a, b) => b.people - a.people);
 const zones = [...new Set(towns.map((t) => t.zone))];
 const round = (v: number, k: number) => Math.round(v * k) / k;
+// Towns are known by their place in this list: what we already know about them moves along.
+const old = JSON.parse(readFileSync(new URL('places.json', out), 'utf8'));
+const mark = (lat: number, lon: number, name: string) =>
+  `${Math.round(lat * 1000)},${Math.round(lon * 1000)},${name}`;
+const now = new Map(towns.map((t, i) => [mark(t.lat, t.lon, t.name), i]));
+const moved = (old.names as string).split('\n').map((n, i) =>
+  // The latitude and longitude are kept in thousandths of a degree.
+  now.get(mark(old.lat[i] / 1000, old.lon[i] / 1000, n.split('|')[0])),
+);
+const renumber = (file: URL) => {
+  if (!existsSync(file)) return;
+  const all = Object.entries(JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>);
+  const kept = all.flatMap(([id, v]) => (moved[+id] === undefined ? [] : [[moved[+id], v]]));
+  if (kept.length < all.length) console.log(file.pathname, 'lost', all.length - kept.length, 'towns');
+  writeFileSync(file, JSON.stringify(Object.fromEntries(kept)));
+};
+for (const f of readdirSync(new URL('stands/', out))) renumber(new URL(`stands/${f}`, out));
+renumber(new URL('raw/rooms.json', here));
+const asked = new URL('raw/sights/', here);
+if (existsSync(asked)) {
+  const all = readdirSync(asked).map((f) => [f, readFileSync(new URL(f, asked))] as const);
+  for (const [f] of all) rmSync(new URL(f, asked));
+  for (const [f, text] of all) writeFileSync(new URL(`${moved[parseInt(f)]}.json`, asked), text);
+}
 // One text column per field compresses far better than an array of rows.
 writeFileSync(
   new URL('places.json', out),
@@ -179,34 +215,6 @@ writeFileSync(
 );
 
 // ---- eclipses
-const suggested = new Map<
-  string,
-  { lat: number; lon: number; name: string; country: string; date: string }
->();
-const spotRows = readFileSync(new URL('raw/spots.tsv', here), 'utf8').trimEnd().split('\n');
-mkdirSync(new URL('spots/', out), { recursive: true });
-/** What people stand on, best first, as one letter each. */
-const KINDS: Record<string, [string, number]> = {
-  OBPT: ['v', 6],
-  CSTL: ['c', 4.2],
-  LTHSE: ['l', 4.4],
-  VLC: ['p', 4],
-  MT: ['p', 3],
-  PK: ['p', 3.2],
-  HLL: ['h', 2.4],
-  MESA: ['p', 3],
-  BUTE: ['p', 3],
-  CAPE: ['k', 2.8],
-  BCH: ['b', 3.6],
-  DUNE: ['d', 3],
-  PASS: ['s', 2.2],
-};
-const spots = spotRows.map((l) => {
-  const [, name, lat, lon, code, country, up, dem] = l.split('\t');
-  return { name, lat: +lat, lon: +lon, code, country, up: +up || +dem || 0 };
-});
-const LATIN = /^[\p{Script=Latin}\p{N}\p{P}\p{Zs}\p{M}ʼ‘’]+$/u;
-
 for (const eclipse of ECLIPSES) {
   const { date } = eclipse;
   // Usual weather, on the 0.25 degree squares the shadow touches: runs of [row, first column, how many].
@@ -275,87 +283,10 @@ for (const eclipse of ECLIPSES) {
     new URL(`${date}.json`, out),
     JSON.stringify({ runs, clear: base64(clear), warm: base64(warm), picks }),
   );
-  for (const [i] of picks.slice(0, date < '2031' ? 40 : 6)) {
-    const { lat, lon, name, country } = towns[i];
-    if ([...suggested.values()].every((s) => km(s.lat, s.lon, lat, lon) > 9))
-      suggested.set(`${lat},${lon}`, { lat, lon, name, country, date });
-  }
-
-  // Named places to stand on: the best few of every small square.
-  const cells = new Map<string, { s: (typeof spots)[number]; score: number }[]>();
-  for (const s of spots) {
-    if (!KINDS[s.code] || !LATIN.test(s.name) || s.name.length > 34) continue;
-    if (pathMargin(eclipse, s.lat, s.lon) < 0) continue;
-    const key = `${Math.floor(s.lat / 0.2)},${Math.floor(s.lon / 0.2)}`;
-    const list = cells.get(key) ?? [];
-    list.push({ s, score: KINDS[s.code][1] + Math.min(1.5, s.up / 1500) });
-    cells.set(key, list);
-  }
-  // Around suggested towns OpenStreetMap knows better: viewpoints, beaches, and whether a road goes there.
-  const mapped = (
-    existsSync(new URL('build/osm/', here)) ? readdirSync(new URL('build/osm/', here)) : []
-  ).flatMap((f) => {
-    const [lat, lon] = f
-      .replace('.json', '')
-      .split('_')
-      .map((v) => +v / 100);
-    if (pathMargin(eclipse, lat, lon) < -0.002) return [];
-    const list = JSON.parse(readFileSync(new URL(`build/osm/${f}`, here), 'utf8')) as {
-      name: string;
-      kind: string;
-      lat: number;
-      lon: number;
-      up: number;
-      road?: number;
-    }[];
-    return [{ lat, lon, list }];
-  });
-  const inTown = (a: { lat: number; lon: number }) =>
-    mapped.some(
-      (m) => m.list.length > 7 && Math.abs(a.lat - m.lat) < 0.17 && km(a.lat, a.lon, m.lat, m.lon) < 19,
-    );
-  type Kept = { name: string; kind: string; lat: number; lon: number; up: number; road: string };
-  const taken = new Set<string>();
-  const fromMap: Kept[] = mapped
-    .flatMap((m) => m.list)
-    .filter(
-      (s) => pathMargin(eclipse, s.lat, s.lon) > 0 && !taken.has(s.name + s.lat) && taken.add(s.name + s.lat),
-    )
-    .map((s) => ({ ...s, road: s.road === 150 ? '0' : s.road === 700 ? '1' : s.road === 9999 ? '2' : '9' }));
-  const chosen = [...cells.values()].flatMap((l) => {
-    l.sort((a, b) => b.score - a.score);
-    const by: Record<string, number> = {};
-    return l.filter(({ s }) => (by[KINDS[s.code][0]] = (by[KINDS[s.code][0]] ?? 0) + 1) <= 3).slice(0, 7);
-  });
-  const kept: Kept[] = [
-    ...fromMap,
-    ...chosen
-      .filter(({ s }) => !inTown(s))
-      .map(({ s }) => ({
-        name: plain(s.name, s.country),
-        kind: KINDS[s.code][0],
-        lat: s.lat,
-        lon: s.lon,
-        up: s.up,
-        road: '9',
-      })),
-  ].sort((a, b) => a.lat - b.lat);
-  writeFileSync(
-    new URL(`spots/${date}.json`, out),
-    JSON.stringify({
-      names: kept.map((s) => s.name).join('\n'),
-      kinds: kept.map((s) => s.kind).join(''),
-      lat: kept.map((s, i) => Math.round(s.lat * 1e4) - (i ? Math.round(kept[i - 1].lat * 1e4) : 0)),
-      lon: kept.map((s) => Math.round(s.lon * 1e4)),
-      up: kept.map((s) => Math.max(0, Math.round(s.up))),
-      road: kept.map((s) => s.road).join(''),
-    }),
-  );
   console.log(
-    `${date} ${eclipse.kind}: ${clear.length} weather squares, ${kept.length} spots, picks:`,
+    `${date} ${eclipse.kind}: ${clear.length} weather squares, picks:`,
     picks.map(([i, s]) => `${towns[i].name} ${s}`).join(', '),
     said.length ? `\n   left out: ${said.join(', ')}` : '',
   );
 }
-writeFileSync(new URL('build/towns.json', here), JSON.stringify([...suggested.values()]));
-console.log('towns', towns.length, 'suggested', suggested.size);
+console.log('towns', towns.length);

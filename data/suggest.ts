@@ -5,10 +5,37 @@
  */
 export const SUGGEST: Record<string, Record<string, string[]>> = {
   '2027-02-06': {
-    AR: ['Mar del Plata', 'Villa Gesell', 'Necochea', 'Tandil', 'Las Grutas', 'Esquel', 'Balcarce'],
-    UY: ['Maldonado', 'La Paloma', 'Punta del Este'],
+    AR: [
+      'Mar del Plata',
+      'Villa Gesell',
+      'Pinamar',
+      'Miramar',
+      'Necochea',
+      'Monte Hermoso',
+      'Bahía Blanca',
+      'Tandil',
+      'Balcarce',
+      'Viedma',
+      'San Antonio Oeste',
+      'Las Grutas',
+      'Esquel',
+      'Trevelin',
+    ],
+    UY: [
+      'Maldonado',
+      'La Paloma',
+      'Punta del Este',
+      'Rocha',
+      'La Pedrera',
+      'Punta del Diablo',
+      'Chuy',
+      'Piriápolis',
+    ],
     CL: ['Quellón', 'Castro', 'Chaitén'],
-    GH: ['Cape Coast', 'Accra'],
+    GH: ['Cape Coast', 'Accra', 'Takoradi', 'Elmina', 'Busua', 'Ada Foah', 'Winneba'],
+    CI: ['Abidjan', 'Grand-Bassam', 'Assinie-Mafia'],
+    TG: ['Lomé', 'Aného'],
+    BJ: ['Cotonou', 'Ouidah', 'Grand-Popo'],
   },
   '2027-08-02': {
     ES: [
