@@ -156,4 +156,11 @@ export const HAND: Record<string, [kind: Kind, name: string, lat: number, lon: n
   Kairouan: [['square', 'Bab ech Chouhada', 35.6741, 10.1008]],
   Nerja: [['square', 'Balcón de Europa', 36.7444, -3.8755]],
   Tangier: [['square', 'Grand Socco', 35.78428, -5.81307]],
+  // The town's own beach has no name on the map.
+  'Assinie-Mafia': [['beach', 'Assinie beach', 5.1238, -3.279]],
+  'Grand-Bassam': [['beach', 'Grand-Bassam beach', 5.194, -3.7382]],
+  'Monte Hermoso': [['beach', 'Monte Hermoso beach', -38.9901, -61.2836]],
+  Necochea: [['beach', 'Necochea beach', -38.5845, -58.725]],
+  Pinamar: [['beach', 'Pinamar beach', -37.1165, -56.8535]],
+  'Villa Gesell': [['beach', 'Villa Gesell beach', -37.28, -56.9815]],
 };
