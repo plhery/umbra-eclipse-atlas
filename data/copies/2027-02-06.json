@@ -1,0 +1,80 @@
+{
+  "eclipse": "2027-02-06",
+  "release": "2026-12-16.0",
+  "made": "2026-12-25T22:04:34.359Z",
+  "kilometresPastThePath": 5,
+  "licence": "ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/",
+  "credit": "© OpenStreetMap contributors, Overture Maps Foundation",
+  "map": "https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-12-16.0/",
+  "names": [
+    {
+      "url": "https://download1.graphhopper.com/public/south-america/argentina/photon-dump-argentina-1.0-latest.jsonl.zst",
+      "bytes": 1060936113,
+      "changed": "Mon, 21 Dec 2026 07:30:38 GMT",
+      "sha256": "7377c0ac9daca87469b4984a1b22b3ef1d10c2a35412eed300fbc48444911021"
+    },
+    {
+      "url": "https://download1.graphhopper.com/public/south-america/brazil/photon-dump-brazil-1.0-latest.jsonl.zst",
+      "bytes": 727271217,
+      "changed": "Mon, 21 Dec 2026 07:30:31 GMT",
+      "sha256": "8aac2a8c300db489d9357f5d5873c7b79b07fa0be63e1ca67903b821a13b339e"
+    },
+    {
+      "url": "https://download1.graphhopper.com/public/south-america/chile/photon-dump-chile-1.0-latest.jsonl.zst",
+      "bytes": 186144687,
+      "changed": "Mon, 21 Dec 2026 07:30:47 GMT",
+      "sha256": "d85dade69754a72d818b9ea5ec49118276beb939dc48fd574df38d40919c4c22"
+    },
+    {
+      "url": "https://download1.graphhopper.com/public/africa/nigeria/photon-dump-nigeria-1.0-latest.jsonl.zst",
+      "bytes": 13730887,
+      "changed": "Mon, 21 Dec 2026 07:30:29 GMT",
+      "sha256": "62098437a2826a772924c83ef66539fbb03f5b671166eb646a9b602a492d2426"
+    },
+    {
+      "url": "https://download1.graphhopper.com/public/south-america/uruguay/photon-dump-uruguay-1.0-latest.jsonl.zst",
+      "bytes": 44956974,
+      "changed": "Mon, 21 Dec 2026 07:31:29 GMT",
+      "sha256": "d823b4cec1b5d3c99e75903241cca02a2f21daf80dc955c8e01fe55ef1ded751"
+    },
+    {
+      "url": "https://download1.graphhopper.com/public/africa/western-africa/photon-dump-western-africa-1.0-latest.jsonl.zst",
+      "bytes": 62522326,
+      "changed": "Mon, 21 Dec 2026 07:30:46 GMT",
+      "sha256": "0bb1396828b9292327e83fb52236e0aae43db78bb3c0fe48127c919285128aa2"
+    }
+  ],
+  "files": {
+    "buildings": {
+      "zoom": 14,
+      "asked": 1168509,
+      "there": 74051,
+      "inFile": 82697,
+      "different": 0,
+      "bytes": 1483028152,
+      "sha256": "6234e0376622630b56e4c7da69e5431496ce7e95aec9f7e648f7a845e6b97a07"
+    },
+    "transportation": {
+      "zoom": 14,
+      "asked": 1168509,
+      "there": 63089,
+      "inFile": 71138,
+      "different": 0,
+      "bytes": 352506129,
+      "sha256": "4833fa8c6a351d9113f90feeed760fefab62fe6e5e30127d470bcbe6099f13ac"
+    },
+    "base": {
+      "zoom": 13,
+      "asked": 294525,
+      "there": 294525,
+      "inFile": 316624,
+      "different": 0,
+      "bytes": 217396280,
+      "sha256": "f6557860df10930f65f8bb8ed83524eb39f69a37660a65b268ef715d985b1440"
+    },
+    "names": {
+      "bytes": 442650624,
+      "sha256": "53549b454c4ca741c452ca85151f78b54f9658abe6ed8a44637a9619a744eb57"
+    }
+  }
+}

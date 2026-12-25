@@ -4,7 +4,7 @@
 
 **[umbra-eclipse.plhery.com](https://umbra-eclipse.plhery.com)**
 
-Type a hotel, a beach or an address, and see whether you will see the eclipse from exactly there: what stands in front of the Sun, how tall it is, and how far to walk to get clear of it. It has the 31 total and ring eclipses from 2027 to 2049. Houses, streets and search are there for the paths we have a map of, 2 August 2027 so far. For the others it knows the times, the hills and the towns, and says so.
+Type a hotel, a beach or an address, and see whether you will see the eclipse from exactly there: what stands in front of the Sun, how tall it is, and how far to walk to get clear of it. It has the 31 total and ring eclipses from 2027 to 2049. Houses, streets and search are there for the paths we have a map of, 6 February and 2 August 2027 so far. For the others it knows the times, the hills and the towns, and says so.
 
 1. Search, use where you are, or tap the map. The dark band is where it goes dark; each town shows for how long.
 2. The top half is the view from that spot, the bottom half is the ground seen from above, with the shadows at that minute. Drag the ground to stand somewhere else, drag the time to see the Sun move.

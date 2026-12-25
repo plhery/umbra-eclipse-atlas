@@ -3,8 +3,9 @@
  * site believes stands there. For one's own screen only: outside Spain the photo is Esri's.
  *
  *   npx vite build --ssr data/look.ts --outDir data/build/js && node data/build/js/look.js <folder> <id> ...
+ * ON=2027-02-06 for another eclipse, PHOTO=17 where the close photos are missing.
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { Around, HOUSE, TREE } from '../src/around.ts';
 import { ECLIPSES, localEclipse } from '../src/eclipse.ts';
@@ -22,8 +23,10 @@ type Row = {
   line: string;
   walk: number | null;
 };
-const rows: Row[] = JSON.parse(readFileSync('tests/hotels.json', 'utf8'));
-const eclipse = ECLIPSES.find((e) => e.date === '2027-08-02')!;
+const on = process.env.ON ?? '2027-08-02';
+const file = `tests/hotels${on === '2027-08-02' ? '' : `-${on}`}.json`;
+const rows: Row[] = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
+const eclipse = ECLIPSES.find((e) => e.date === on)!;
 const [folder, ...ids] = process.argv.slice(2);
 mkdirSync(folder, { recursive: true });
 const Z = 19;

@@ -6,7 +6,7 @@ Terms read on 24 and 25 December 2026. Quotes are word for word; "not stated" me
 
 | Source                                          | Used for                        | Asked by              | On a public site                                                              |
 | ----------------------------------------------- | ------------------------------- | --------------------- | ----------------------------------------------------------------------------- |
-| [Our own copy](#our-own-copy)                   | buildings, roads, water, search | our server            | Yes, with credit and an offer of how it is made. 2 August 2027 only, so far   |
+| [Our own copy](#our-own-copy)                   | buildings, roads, water, search | our server            | Yes, with credit and an offer of how it is made. The two of 2027, so far       |
 | [Overture Maps tiles](#overture-maps)           | making the copy                 | us, once per path     | Not asked by the site: "Don't use these tiles in production."                 |
 | [Meta and WRI trees](#trees)                    | tree heights                    | our server            | Yes, with credit                                                              |
 | [Google Open Buildings](#google-open-buildings) | building heights                | our server            | Yes, with credit                                                              |

@@ -34,6 +34,7 @@ To go back, take the date out of `src/mapped.ts`, the folder away, and restart.
 
 | Eclipse     | Buildings, roads, water |
 | ----------- | ----------------------- |
+| 6 Feb 2027  | 2.1 GB                  |
 | 2 Aug 2027  | 2.5 GB                  |
 | 22 Jul 2028 | 0.6 GB                  |
 | 25 Nov 2030 | 0.8 GB                  |

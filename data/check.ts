@@ -1,10 +1,10 @@
 /**
- * How often the site knows the answer: random hotels and beaches along the path of 2 August 2027, asked the way
- * the site asks for them, from the dot on the map to the words on the card.
+ * How often the site knows the answer: random hotels and beaches along the path of an eclipse, asked the way the site
+ * asks for them, from the dot on the map to the words on the card.
  *
  *   PORT=4186 node server/index.ts &
- *   npx vite build --ssr data/check.ts --outDir data/build/js && node data/build/js/check.js
- * Hotels and beaches come from OpenStreetMap (ODbL). The same ones every time: tests/hotels.json has the answers.
+ *   npx vite build --ssr data/check.ts --outDir data/build/js && node data/build/js/check.js 2027-08-02
+ * Hotels and beaches come from OpenStreetMap (ODbL). The same ones every time: tests/hotels*.json has the answers.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Around } from '../src/around.ts';
@@ -17,19 +17,34 @@ import { pretend } from './node.ts';
 import { overpass } from './overpass.ts';
 
 pretend(process.env.SQUARES ?? 'http://localhost:4186/');
-const eclipse = ECLIPSES.find((e) => e.date === '2027-08-02')!;
+const [date = '2027-08-02'] = process.argv.slice(2);
+const eclipse = ECLIPSES.find((e) => e.date === date)!;
 const RAD = Math.PI / 180;
 /** South, west, north, east of the path in each country, and how many places to look at there. */
-const WHERE: Record<string, [string, number]> = {
-  ES: ['35.1,-7.6,37.6,-1.5', 34],
-  MA: ['33.8,-6.8,36.0,-1.0', 34],
-  DZ: ['33.0,-2.3,37.2,8.7', 20],
-  TN: ['32.5,7.4,36.6,11.7', 28],
-  LY: ['27.0,9.5,33.5,25.2', 10],
-  EG: ['21.9,24.6,31.0,36.9', 34],
-  SA: ['16.2,36.5,25.0,45.0', 30],
-  YE: ['12.0,42.4,18.0,50.0', 10],
+const PATHS: Record<string, Record<string, [string, number]>> = {
+  '2027-02-06': {
+    AR: ['-46,-73.7,-36,-56', 40],
+    UY: ['-35.2,-56,-33.5,-53', 20],
+    CL: ['-47,-76,-41,-71', 16],
+    BR: ['-34,-54,-32,-52', 4],
+    CI: ['4.2,-8,7,-2.4', 12],
+    GH: ['4.5,-3.4,8,1.3', 20],
+    TG: ['6,0,9,2', 4],
+    BJ: ['6,1,9,3', 4],
+    NG: ['6,2.6,9.5,6', 8],
+  },
+  '2027-08-02': {
+    ES: ['35.1,-7.6,37.6,-1.5', 34],
+    MA: ['33.8,-6.8,36.0,-1.0', 34],
+    DZ: ['33.0,-2.3,37.2,8.7', 20],
+    TN: ['32.5,7.4,36.6,11.7', 28],
+    LY: ['27.0,9.5,33.5,25.2', 10],
+    EG: ['21.9,24.6,31.0,36.9', 34],
+    SA: ['16.2,36.5,25.0,45.0', 30],
+    YE: ['12.0,42.4,18.0,50.0', 10],
+  },
 };
+const WHERE = PATHS[date];
 type Place = { id: string; country: string; kind: 'hotel' | 'beach'; name: string; lat: number; lon: number };
 type Element = {
   type: string;
@@ -41,14 +56,16 @@ type Element = {
 };
 
 /** The same dice every time. */
-let seed = 20270802;
+let seed = +date.replaceAll('-', '');
 const dice = () => {
   seed = (seed + 0x6d2b79f5) | 0;
   let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
 };
-const kept = `${process.cwd()}/data/raw/hotels.json`;
+/** August came first. */
+const mark = date === '2027-08-02' ? '' : `-${date}`;
+const kept = `${process.cwd()}/data/raw/hotels${mark}.json`;
 async function draw(): Promise<Place[]> {
   if (existsSync(kept)) return JSON.parse(readFileSync(kept, 'utf8'));
   const out: Place[] = [];
@@ -139,7 +156,7 @@ await Promise.all(
   }),
 );
 out.sort((a, b) => places.findIndex((p) => p.id === a.id) - places.findIndex((p) => p.id === b.id));
-writeFileSync('tests/hotels.json', JSON.stringify(out, null, 1));
+writeFileSync(`tests/hotels${mark}.json`, JSON.stringify(out, null, 1));
 
 const kinds = [...new Set(out.map((o) => o.big))].sort();
 const tell = (name: string, some: typeof out) => {
