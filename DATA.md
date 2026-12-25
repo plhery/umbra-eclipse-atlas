@@ -19,7 +19,7 @@ Terms read on 24 and 25 December 2026. Quotes are word for word; "not stated" me
 
 Nothing here needs an account, a key or money today. Used once, to prepare the site: [ERA5](#weather), [GeoNames](#towns), [Overpass](#openstreetmap-by-way-of-overpass), [NASA and IMCCE](#eclipse-times).
 
-What a visitor's browser contacts: our server, OpenFreeMap, and IGN for the photo when looking at Spain. The two see an IP address and which part of the map is on screen. On the public address it also tells our own Umami that somebody came and which of five things they did (`src/count.ts`): never a place, a search or a coordinate. No cookies, and nothing at all for browsers that ask not to be tracked. `about.html` says all this to visitors.
+What a visitor's browser contacts: our server, OpenFreeMap, and IGN for the photo when looking at Spain. The two see an IP address and which part of the map is on screen. On the public address it also tells our own Umami that somebody came, which of six things they did and whether it was busy (`src/count.ts`): never a place, a search or a coordinate. No cookies, and nothing at all for browsers that ask not to be tracked. `about.html` says all this to visitors.
 
 ## Eclipses without a copy
 

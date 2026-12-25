@@ -1,12 +1,12 @@
 /**
- * Counts visits and a few taps. Never a place, a word somebody typed or an address with either in it, and nothing is
+ * Counts visits, a few taps and how often it was busy. Never a place, a word somebody typed or an address with either in it, and nothing is
  * kept on the device. Elsewhere than on the public site, and for whoever asked not to be tracked, it does nothing.
  */
 const HOMES = ['umbra-eclipse.plhery.com'];
 const TO = 'https://u.plhery.com/api/send';
 const WEBSITE = 'bc9f8fd4-11b5-4597-ba36-86232932e930';
 
-type Tap = 'search' | 'answer' | 'move' | 'share' | 'eclipse';
+type Seen = 'search' | 'other name' | 'answer' | 'busy' | 'move' | 'share' | 'eclipse';
 const asks = navigator as Navigator & { globalPrivacyControl?: boolean };
 const on = HOMES.includes(location.hostname) && asks.doNotTrack !== '1' && !asks.globalPrivacyControl;
 const from = () => {
@@ -48,7 +48,7 @@ const send = (payload: object) => {
 const done = new Set<string>();
 export const visit = () => send({});
 /** Once per visit is enough to know that people do it. */
-export function count(name: Tap, data?: Record<string, string>) {
+export function count(name: Seen, data?: Record<string, string>) {
   const key = name + JSON.stringify(data ?? '');
   if (done.has(key)) return;
   done.add(key);

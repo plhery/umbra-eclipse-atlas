@@ -37,3 +37,22 @@ export function fit(canvas: HTMLCanvasElement) {
   c.setTransform(r, 0, 0, r, 0, 0);
   return { c, w, h, r };
 }
+
+export const [INK, PAPER] = ['#221a3a', '#fff9ee'];
+/** Something is in the way: the same mark on the map and in the view. */
+export function cross(c: CanvasRenderingContext2D, x: number, y: number) {
+  c.fillStyle = INK;
+  c.strokeStyle = PAPER;
+  c.lineWidth = 3;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.arc(x, y, 11, 0, 7);
+  c.fill();
+  c.stroke();
+  c.beginPath();
+  for (const k of [-4, 4]) {
+    c.moveTo(x - 4, y - k);
+    c.lineTo(x + 4, y + k);
+  }
+  c.stroke();
+}

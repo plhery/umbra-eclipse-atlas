@@ -153,8 +153,11 @@ describe('our own search', () => {
       expect(names.find(words, near).map((f) => f.name)).toEqual(['Hotel Dos Mares', 'Hotel del Campo']);
   });
   it('when the map calls it a little differently', () => {
-    for (const words of ['dos mares beach resort', 'hostal batalla del salado', 'grand dos mares tarifa'])
+    for (const words of ['dos mares beach resort', 'hostal batalla del salado', 'grand dos mares tarifa']) {
       expect(first(words)?.name).toMatch(/Dos Mares|Batalla/);
+      expect(first(words)?.loose).toBe(true);
+    }
+    expect(first('hotel dos mares')?.loose).toBeUndefined();
     expect(names.find('hotel nowhere', near)).toEqual([]);
   });
   it('in any language, shown in letters most people read', () => {

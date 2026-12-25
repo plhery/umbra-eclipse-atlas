@@ -2,7 +2,7 @@
 import { HOUSE, TREE, type Around } from './around';
 import { inFront, shaded } from './judge';
 import type { Photos } from './photo';
-import { clamp, fit, RAD, type Scene } from './scene';
+import { clamp, cross, fit, INK, PAPER, RAD, type Scene } from './scene';
 import { photographed, USE } from './tiles';
 
 let shade: HTMLCanvasElement | null = null;
@@ -145,21 +145,8 @@ export function drawFloor(
     c.stroke();
   }
   c.globalAlpha = 1;
-  const [INK, PAPER] = ['#221a3a', '#fff9ee'];
   if (blocked) {
-    c.fillStyle = INK;
-    c.strokeStyle = PAPER;
-    c.lineWidth = 3;
-    c.beginPath();
-    c.arc(...tip, 11, 0, 7);
-    c.fill();
-    c.stroke();
-    c.beginPath();
-    c.moveTo(tip[0] - 4, tip[1] - 4);
-    c.lineTo(tip[0] + 4, tip[1] + 4);
-    c.moveTo(tip[0] + 4, tip[1] - 4);
-    c.lineTo(tip[0] - 4, tip[1] + 4);
-    c.stroke();
+    cross(c, ...tip);
   }
   // The way back to the hotel one looked for.
   const strayed = Math.hypot(from.x - X0, from.y - Y0);

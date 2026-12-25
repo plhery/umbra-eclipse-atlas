@@ -36,7 +36,7 @@ Outside Spain there is no photo we may show, so the ground is drawn from the sam
 - `src/view.ts`, `src/floor.ts`, `src/scene.ts`: draw the view and the ground.
 - `src/where.tsx`, `src/spot.tsx`: the two screens. `about.html`: sources and privacy.
 - `src/mapped.ts`: the eclipses we have a map of.
-- `src/count.ts`: counts visits and five taps on the public address, never a place.
+- `src/count.ts`: counts visits, six taps and busy moments on the public address, never a place.
 
 ## Data
 

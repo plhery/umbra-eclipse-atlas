@@ -10,6 +10,8 @@ export type Found = {
   more: string;
   /** West, north, east, south: for a town or a region. */
   box?: [number, number, number, number];
+  /** Not found the way it was typed, but under a name much like it. */
+  loose?: true;
 };
 
 /** One spelling for everybody: no capitals, no accents, no vowel marks, one kind of Arabic alef. */
@@ -115,6 +117,7 @@ export class Names {
   find(asked: string, near: { lat: number; lon: number }, limit = 8): Found[] {
     let words = plain(asked).split(' ').filter(Boolean).slice(0, 10);
     let found = this.look(words, near);
+    const loose = !found.length;
     const without = () => {
       const rest = bare(words);
       if (!found.length && rest.length && rest.length < words.length) found = this.look(rest, near);
@@ -141,6 +144,7 @@ export class Names {
         name,
         more,
         ...(box && { box: JSON.parse(box) }),
+        ...(loose && { loose }),
       }));
   }
 

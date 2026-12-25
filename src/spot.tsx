@@ -80,6 +80,7 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
         if (now === last) return;
         last = now;
         setTold(t);
+        if (words.busy) count('busy');
         if (words.act === 'wait') return;
         onAnswer();
         count('answer', { act: words.act, date: eclipse.date });

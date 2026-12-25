@@ -26,6 +26,8 @@ type Hit = At & {
   town?: Place;
   gets: string;
   dark: boolean;
+  /** Found under a name much like the one that was typed. */
+  loose?: true;
 };
 
 /** Close enough to point at one street. */
@@ -83,7 +85,7 @@ async function find(words: string, near: { lat: number; lon: number }, eclipse: 
   );
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error(`${r.status}`);
-  const found = (await r.json()) as (At & { id: string; name: string; more: string; box?: Hit['box'] })[];
+  const found = (await r.json()) as (At & { id: string } & Pick<Hit, 'name' | 'more' | 'box' | 'loose'>)[];
   return found.map(({ id, ...p }) => hit(eclipse, { ...p, key: id, snap: true }));
 }
 
@@ -477,6 +479,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
   const word = eclipse.kind === 'ring' ? 'ring' : 'dark';
   const asks = mapped(eclipse) ? 'Hotel, beach, address' : 'Town';
   const pick = (h: Hit) => {
+    if (h.loose) count('other name');
     if (h.box && map.current) {
       setHits(null);
       const [w, n, e, s] = h.box;

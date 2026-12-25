@@ -2,7 +2,7 @@
 import { EYE, HOUSE } from './around';
 import type { Sky } from './eclipse';
 import { inFront, look, type Day, type Look } from './judge';
-import { clamp, fit, mix, RAD, type Scene } from './scene';
+import { clamp, cross, fit, mix, RAD, type Scene } from './scene';
 import { wallHeight } from './tiles';
 
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -359,7 +359,11 @@ export function drawSky(canvas: HTMLCanvasElement, scene: Scene) {
   // Behind something: say where it is all the same, as if one could look through.
   const { thing, hill } = front;
   if (thing || hill || now.altitude < Math.max(front.look.angle, skyline(now.azimuth)) + 2) {
-    if (thing || hill) {
+    // No doubt about it: then nothing there may look like a Sun to see.
+    const sure =
+      (thing && front.look.least > now.altitude) || (hill && skyline(now.azimuth) - 0.3 > now.altitude);
+    if (sure) track(0.16);
+    else if (thing || hill) {
       track(0.22);
       shine(0.4);
     }
@@ -370,5 +374,6 @@ export function drawSky(canvas: HTMLCanvasElement, scene: Scene) {
     c.arc(mx, my, R, 0, 7);
     c.stroke();
     c.setLineDash([]);
+    if (sure) cross(c, mx, my);
   }
 }

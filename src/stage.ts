@@ -43,6 +43,8 @@ export type Told = Said & {
   far: boolean;
   /** Whether north is up, and not the Sun. */
   north: boolean;
+  /** Whether the answer waits because of a crowd. */
+  busy: boolean;
 };
 
 /** Who wants north up on one spot wants it on the next. */
@@ -317,6 +319,7 @@ export class Stage {
       bare: this.bare,
       far: ground < 0.5,
       north,
+      busy: known === 'queue' && told.act === 'wait',
     });
     this.tick(this.when);
     // Until there is something to see there, the last view stays.
