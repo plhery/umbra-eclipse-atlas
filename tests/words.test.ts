@@ -16,6 +16,7 @@ const tell = (answer: Partial<Answer>, known: Known = 'yes', local = estepona, e
 
 describe('where we have no map of houses and trees', () => {
   const hill: Thing = { kind: HILL, far: 4000, tall: 300 } as Thing;
+  const ring = of('2028-01-26');
   it('never says that you will see it, whatever the hills', () => {
     for (const answer of [{}, { thing: hill }]) {
       const { big, line, act } = tell(answer, 'hills');
@@ -23,9 +24,18 @@ describe('where we have no map of houses and trees', () => {
       expect(line).toMatch(/^Dark for about .* No map of houses and trees here yet\.$/);
       expect(act).toBe('sure');
     }
-    const ring = of('2028-01-26');
     const { big } = tell({}, 'hills', { ...estepona, kind: 'ring' }, ring);
     expect(big).toBe('You get the ring here.');
+  });
+  it('does not make up a hill when the Sun is on the horizon', () => {
+    const lagos = { ...estepona, kind: 'ring' as const, altitude: 0.2, azimuth: 254 };
+    expect(tell({ sight: 'hidden', thing: hill }, 'hills', lagos, ring)).toMatchObject({
+      big: 'The Sun is too low here.',
+      line: 'It’s right on the horizon, in the west.',
+    });
+    expect(tell({ sight: 'close', thing: hill }, 'hills', lagos, ring).line).toMatch(
+      /^The Sun is right on the horizon, in the west\. Ring for about/,
+    );
   });
   it('still knows a hill in the way', () => {
     expect(tell({ sight: 'hidden', thing: hill }, 'hills').big).toBe('A hill is in the way.');

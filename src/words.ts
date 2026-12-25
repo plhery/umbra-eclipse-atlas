@@ -87,6 +87,9 @@ const WINDS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west
 export const where = ({ altitude, azimuth }: Pick<Local, 'altitude' | 'azimuth'>) =>
   `${altitude < 12 ? 'low ' : altitude > 65 ? 'high ' : ''}in the ${WINDS[Math.round(azimuth / 45) % 8]}`;
 
+/** The Sun comes up or goes down just then: in flat country that is no hill in the way. */
+const FLAT = 2;
+
 /** More clouds than Sun. */
 const SUNNY = 11;
 /** What twenty years of satellite pictures say about that hour, in one word. */
@@ -193,6 +196,9 @@ export function say(
       line: `${main} No map of houses and trees here yet.`,
       act: 'sure',
     };
+  const low = local.altitude < FLAT && thing?.kind === HILL && `on the horizon, ${where(local).slice(4)}.`;
+  if (answer.sight === 'hidden' && low)
+    return { big: 'The Sun is too low here.', line: `It’s right ${low}${at}`, act };
   if (answer.sight === 'hidden' && thing)
     return {
       big: `A ${NAMES[thing.kind]} is in the way.`,
@@ -217,7 +223,7 @@ export function say(
   if (answer.sight === 'close' && thing && !(answer.blind && thing.kind === TREE))
     return {
       big: there || 'Too close to call.',
-      line: `${from}A ${NAMES[thing.kind]} may hide it here.${then}`,
+      line: `${from}${low ? `The Sun is right ${low}` : `A ${NAMES[thing.kind]} may hide it here.`}${then}`,
       act,
     };
   if (answer.blind)
