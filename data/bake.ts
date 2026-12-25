@@ -272,8 +272,8 @@ for (const eclipse of ECLIPSES) {
         continue;
       }
       const { lat, lon } = towns[i];
-      // A Sun on the horizon is easily lost behind a hill.
-      const high = Math.min(1, 0.55 + l.altitude / 25);
+      // A Sun near the horizon is easily lost behind a house, a hill or the haze.
+      const high = Math.min(1, 0.2 + l.altitude / 12);
       const sky = known.length ? weather(lat, lon).clear / 100 : 0.5;
       picks.push([i, round(sky * high * Math.min(1, l.dark / Math.min(150, eclipse.longest * 0.7)), 1000)]);
     }

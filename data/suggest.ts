@@ -4,6 +4,7 @@
  * A town that turns out to be off the path, or barely on it, is dropped when baking.
  */
 export const SUGGEST: Record<string, Record<string, string[]>> = {
+  // Not Togo, Benin or Nigeria: the Sun sets there during the ring.
   '2027-02-06': {
     AR: [
       'Mar del Plata',
@@ -32,10 +33,8 @@ export const SUGGEST: Record<string, Record<string, string[]>> = {
       'Piriápolis',
     ],
     CL: ['Quellón', 'Castro', 'Chaitén'],
-    GH: ['Cape Coast', 'Accra', 'Takoradi', 'Elmina', 'Busua', 'Ada Foah', 'Winneba'],
+    GH: ['Cape Coast', 'Accra', 'Takoradi', 'Elmina', 'Busua', 'Winneba'],
     CI: ['Abidjan', 'Grand-Bassam', 'Assinie-Mafia'],
-    TG: ['Lomé', 'Aného'],
-    BJ: ['Cotonou', 'Ouidah', 'Grand-Popo'],
   },
   '2027-08-02': {
     ES: [
