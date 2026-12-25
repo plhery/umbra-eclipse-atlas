@@ -60,6 +60,13 @@ const MANY = 1500;
 /** What a town weighs, at least. Streets, hotels and hamlets weigh less. */
 const TOWN = 0.45;
 const NUMBER = /^\d{1,4}\p{L}?$/u;
+/** What people add to a name that the map may leave out, or say in another language. */
+const KINDS = new Set(
+  'hotel hostal hostel resort riad pension parador apartment apartments apartamento apartamentos airbnb spa beach playa plage the in at near de del la el los las le les di فندق شاطي'.split(
+    ' ',
+  ),
+);
+const bare = (words: string[]) => words.filter((w) => !KINDS.has(w));
 
 export class Names {
   private readonly match: StatementSync;
@@ -107,11 +114,22 @@ export class Names {
 
   find(asked: string, near: { lat: number; lon: number }, limit = 8): Found[] {
     let words = plain(asked).split(' ').filter(Boolean).slice(0, 10);
-    const found = this.look(words, near);
+    let found = this.look(words, near);
+    const without = () => {
+      const rest = bare(words);
+      if (!found.length && rest.length && rest.length < words.length) found = this.look(rest, near);
+    };
+    without();
     if (!found.length) {
       const mended = words.map((w, i) => this.mend(w, i === words.length - 1));
-      if (mended.join() !== words.join()) found.push(...this.look((words = mended), near));
+      if (mended.join() !== words.join()) found = this.look((words = mended), near);
+      without();
     }
+    // One word too many: whatever has all the others.
+    if (!found.length && bare(words).length > 2)
+      found = words
+        .flatMap((_, i) => this.look(words.toSpliced(i, 1), near))
+        .sort((a, b) => b.score - a.score);
     const seen = new Set<string>();
     return found
       .filter(({ name, more }) => !seen.has(name + more) && seen.add(name + more))
@@ -142,19 +160,18 @@ export class Names {
   }
 
   private look(words: string[], near: { lat: number; lon: number }) {
-    const said = words.join(' ');
     const town = this.town(words);
-    const all = this.rows(words).map((r) => ({
-      ...r,
-      score:
-        this.score(r, said, near) + (town ? 0.8 * Math.exp(-far(town.lat, town.lon, r.lat, r.lon) / 12) : 0),
-    }));
+    const rated = (some: string[]) =>
+      this.rows(some).map((r) => ({
+        ...r,
+        score:
+          this.score(r, some.join(' '), near) +
+          (town ? 0.8 * Math.exp(-far(town.lat, town.lon, r.lat, r.lon) / 12) : 0),
+      }));
+    const all = rated(words);
     // A number may be that of a house: find the street, then the door.
     for (const number of words.filter((w) => NUMBER.test(w))) {
-      const rest = words.filter((w) => w !== number);
-      const street = rest.join(' ');
-      const some = this.rows(rest)
-        .map((r) => ({ ...r, score: this.score(r, street, near) }))
+      const some = rated(words.filter((w) => w !== number))
         .sort((a, b) => b.score - a.score)
         .slice(0, 60);
       for (const r of some) {

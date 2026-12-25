@@ -152,6 +152,11 @@ describe('our own search', () => {
     for (const words of ['hotel tarifa', 'tarifa hotel'])
       expect(names.find(words, near).map((f) => f.name)).toEqual(['Hotel Dos Mares', 'Hotel del Campo']);
   });
+  it('when the map calls it a little differently', () => {
+    for (const words of ['dos mares beach resort', 'hostal batalla del salado', 'grand dos mares tarifa'])
+      expect(first(words)?.name).toMatch(/Dos Mares|Batalla/);
+    expect(names.find('hotel nowhere', near)).toEqual([]);
+  });
   it('in any language, shown in letters most people read', () => {
     for (const words of ['luxor', 'louxor', 'الأقصر', 'الاقصر', 'luxor egypt'])
       expect(first(words)?.name).toBe('Luxor');
