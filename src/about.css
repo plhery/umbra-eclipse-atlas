@@ -1,0 +1,47 @@
+@import '@fontsource-variable/familjen-grotesk';
+:root {
+  color: #221a3a;
+  background: #fff9ee;
+  font:
+    500 17px/1.5 'Familjen Grotesk Variable',
+    system-ui,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 620px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+h1 {
+  margin: 20px 0 0;
+  font-size: 34px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+h2 {
+  margin: 36px 0 0;
+  font-size: 21px;
+}
+p {
+  margin: 10px 0 0;
+}
+ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+li + li {
+  margin-top: 10px;
+}
+a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+:focus-visible {
+  outline: 3px solid #ffb84d;
+  outline-offset: 2px;
+}

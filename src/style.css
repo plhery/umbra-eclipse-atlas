@@ -1,0 +1,815 @@
+:root {
+  --ink: #221a3a;
+  --sun: #ffb84d;
+  --paper: #fff9ee;
+  --soft: #6d628c;
+}
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+html,
+body,
+#app {
+  height: 100%;
+  overflow: hidden;
+  background: #bcdfe6;
+  color: var(--ink);
+  font:
+    500 18px/1.3 'Familjen Grotesk Variable',
+    system-ui,
+    sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+main {
+  position: fixed;
+  inset: 0;
+}
+button,
+input,
+a {
+  font: inherit;
+  color: inherit;
+}
+button {
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
+svg {
+  flex: none;
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+canvas {
+  display: block;
+  width: 100%;
+  touch-action: none;
+}
+ul,
+ol {
+  list-style: none;
+  padding: 0;
+}
+small {
+  display: block;
+  font-size: 15px;
+  color: var(--soft);
+}
+
+/* One spot: the sky above, the ground below, and the answer. */
+.spot {
+  display: grid;
+  grid-template-rows: minmax(0, 45%) auto minmax(0, 1fr);
+  background: var(--ink);
+}
+.spot > canvas {
+  height: 100%;
+}
+@media (max-height: 700px) and (max-width: 640px) {
+  .spot:not(.light) {
+    grid-template-rows: minmax(0, 40%) auto minmax(0, 1fr);
+  }
+}
+.floor {
+  cursor: grab;
+}
+/* Where it doesn't go dark there is only the Sun to look at. */
+.light {
+  grid-template-rows: minmax(0, 1fr) auto auto;
+}
+.light :is(.floor, .chart, .tools) {
+  display: none;
+}
+.light .sheet {
+  position: relative;
+}
+/* On the picture, above the time. */
+.light .by {
+  bottom: calc(100% + 58px);
+}
+/* No room beside the glasses: above them. */
+@media (max-width: 350px) {
+  .light .by {
+    bottom: calc(100% + 102px);
+  }
+}
+.floor:focus-visible {
+  outline-offset: -4px;
+}
+.floor:active {
+  cursor: grabbing;
+}
+.time {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 48px;
+  padding: 0 18px;
+  color: var(--paper);
+}
+/* On the picture: what to wear at that minute. */
+.wear {
+  position: absolute;
+  left: 12px;
+  bottom: calc(100% + 10px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px 0 11px;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 700;
+}
+.wear.off {
+  background: var(--sun);
+}
+.time output {
+  width: 52px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rail {
+  position: relative;
+  flex: 1;
+  height: 30px;
+}
+.rail canvas {
+  position: absolute;
+  inset: 11px 0;
+  height: 8px;
+  border-radius: 4px;
+}
+.rail input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+.rail input::-webkit-slider-thumb {
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 6px #0008;
+}
+.rail input::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+}
+/* Over the sky: the way back, where one is, and passing it on. */
+.top {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.leave,
+.share,
+.tools button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  height: 44px;
+  background: var(--paper);
+  font-weight: 700;
+}
+.leave,
+.share {
+  border-radius: 22px;
+  box-shadow: 0 2px 10px #0004;
+}
+.leave {
+  gap: 3px;
+  padding: 0 17px 0 9px;
+}
+.share {
+  min-width: 44px;
+  margin-left: auto;
+  padding: 0 11px;
+  font-weight: 600;
+}
+.top p {
+  min-width: 0;
+  padding: 5px 14px 6px;
+  overflow: hidden;
+  border-radius: 22px;
+  background: #221a3aa8;
+  color: var(--paper);
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.top small {
+  overflow: hidden;
+  font-size: 13px;
+  color: #e4dcee;
+  text-overflow: ellipsis;
+}
+/* Below it, the ground: closer, further out, and which way is up. */
+.floor,
+.chart,
+.tools {
+  grid-area: 3 / 1;
+}
+.chart {
+  min-height: 0;
+}
+.floor {
+  z-index: 0;
+}
+.tools {
+  z-index: 0;
+  display: flex;
+  align-self: start;
+  justify-self: end;
+  margin: 10px 12px;
+}
+.tools button {
+  width: 44px;
+}
+.tools button:first-child {
+  border-radius: 22px 0 0 22px;
+}
+.tools button:nth-child(2) {
+  border-radius: 0 22px 22px 0;
+  border-left: 1px solid #221a3a26;
+}
+.tools .compass {
+  position: relative;
+  margin-left: 8px;
+  border-radius: 50%;
+  font-size: 15px;
+}
+.compass::before,
+.compass i {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.compass::before {
+  margin: 3px auto auto;
+  width: 14px;
+  height: 9px;
+  background: #d8432b;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform-origin: 50% 19px;
+  transform: rotate(var(--north));
+}
+.compass i {
+  margin: 3px auto auto;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--sun);
+  box-shadow: 0 0 0 1.5px #c97f12;
+  transform-origin: 50% 19px;
+  transform: rotate(var(--ray));
+}
+.sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 14px 18px max(14px, env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: var(--paper);
+}
+.sheet h1 {
+  font-size: clamp(25px, 8vw, 30px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.sheet p {
+  margin: 3px 0 11px;
+  min-height: 1.3em;
+  text-wrap: pretty;
+}
+.by {
+  position: absolute;
+  right: 10px;
+  bottom: calc(100% + 5px);
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: #1d1747a8;
+  color: var(--paper);
+  font-size: 11px;
+}
+.main {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  padding: 6px 12px;
+  border-radius: 16px;
+  background: var(--sun);
+  line-height: 1.1;
+  font-weight: 700;
+  font-size: 19px;
+}
+.main:active {
+  background: #f5a52f;
+}
+.main:disabled {
+  background: #efe3cb;
+  color: var(--soft);
+  cursor: default;
+}
+
+/* The world, and the dark across it. */
+.where .map {
+  position: absolute;
+  inset: 0;
+  /* Its pins stay under the panel. */
+  isolation: isolate;
+  background: #a9d8e2;
+  font: inherit;
+}
+.ask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  max-width: 460px;
+  padding: max(16px, env(safe-area-inset-top)) 14px 14px;
+  border-radius: 0 0 22px 22px;
+  background: var(--paper);
+  box-shadow: 0 4px 24px #221a3a26;
+}
+.ask header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding-left: 2px;
+}
+.ask h1 {
+  font-size: 27px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.date {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 0 9px 0 11px;
+  border-radius: 19px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 17px;
+  font-weight: 600;
+}
+.date svg {
+  width: 18px;
+}
+.date i,
+.dates i {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #120d2b;
+  box-shadow: 0 0 0 3px #ffe9b8;
+}
+.date i {
+  width: 14px;
+  height: 14px;
+  margin: 0 4px 0 1px;
+  box-shadow:
+    0 0 0 2px #ffe9b8,
+    0 0 7px 3px var(--sun);
+}
+.date i.ring,
+.dates i.ring {
+  background: none;
+  border: 5px solid var(--sun);
+  box-shadow: none;
+}
+.date i.ring {
+  width: 17px;
+  height: 17px;
+  border-width: 3px;
+}
+.ask form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 54px;
+  padding: 0 5px 0 15px;
+  border-radius: 16px;
+  background: #f3e8d2;
+}
+.ask form:focus-within {
+  outline: 3px solid var(--ink);
+}
+.ask input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-size: 20px;
+}
+.ask input::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+.ask form button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+}
+.found {
+  max-height: 52vh;
+  margin: 10px -6px -6px;
+  overflow: auto;
+}
+.found button,
+.dates li button {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 12px;
+  text-align: left;
+  line-height: 1.2;
+}
+.found button:hover,
+.found button:focus-visible,
+.dates li button:hover,
+.dates li button[aria-current='true'] {
+  background: #f3e8d2;
+}
+.found span,
+.dates span {
+  flex: 1;
+  min-width: 0;
+}
+.found b {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-size: 16px;
+  color: var(--soft);
+}
+.found b.dark {
+  background: var(--ink);
+  color: var(--paper);
+}
+.note {
+  margin: 10px 2px 0;
+}
+.ask h1 {
+  flex: 1;
+}
+.back {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  margin: 0 -2px 0 -8px;
+}
+
+/* Places to go: a row to swipe on a phone, a list on anything wider. */
+.strip {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 0 max(12px, env(safe-area-inset-bottom));
+  border-radius: 22px 22px 0 0;
+  background: var(--paper);
+  box-shadow: 0 -4px 24px #221a3a26;
+}
+.strip header {
+  align-items: baseline;
+  flex-wrap: nowrap;
+  margin: 0 16px 9px;
+  padding: 0;
+}
+.strip h2 {
+  font-size: 20px;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.cards {
+  display: flex;
+  gap: 8px;
+  padding: 0 14px;
+  overflow: auto hidden;
+  scrollbar-width: none;
+}
+.cards li {
+  flex: none;
+}
+.cards button {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 282px;
+  height: 62px;
+  padding: 0 10px 0 13px;
+  border-radius: 16px;
+  background: #f3e8d2;
+  text-align: left;
+  line-height: 1.2;
+}
+.cards span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cards small {
+  font-weight: 500;
+}
+.cards b,
+.found b {
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-size: 16px;
+}
+.cards b {
+  background: var(--ink);
+  color: var(--paper);
+}
+.cards b,
+.found b.dark {
+  text-align: center;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.cards b small,
+.cards .on b small,
+.found b small {
+  font-size: 13px;
+  color: #d9cfe6;
+}
+.cards .on {
+  background: var(--sun);
+}
+.cards .on small {
+  color: inherit;
+}
+.pin {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 3px solid var(--paper);
+  border-radius: 50% 50% 50% 4px;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: 0 2px 8px #221a3a55;
+}
+.pin[hidden] {
+  display: none;
+}
+.pin svg {
+  width: 20px;
+}
+.pin.on {
+  z-index: 1;
+  background: var(--sun);
+  color: var(--ink);
+}
+/* The town whose card is in front, as the Sun will look from there. */
+.dark-sun {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+}
+.dark-sun.ring::before {
+  border: 6px solid var(--sun);
+  box-shadow: 0 0 22px 8px #ffb84dcc;
+  animation: none;
+}
+.dark-sun[hidden] {
+  display: none;
+}
+.dark-sun::before {
+  content: '';
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin: 7px;
+  border-radius: 50%;
+  background: #120d2b;
+  box-shadow:
+    0 0 0 3px #fff4d6,
+    0 0 0 7px #ffb84d88,
+    0 -8px 22px 6px #ffb84d;
+  animation: glow 3s ease-in-out infinite alternate;
+}
+@keyframes glow {
+  to {
+    box-shadow:
+      0 0 0 3px #fff4d6,
+      0 0 0 8px #ffb84d66,
+      0 -10px 28px 12px #ffb84d;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dark-sun::before {
+    animation: none;
+  }
+}
+.where:has(.strip) .maplibregl-ctrl-bottom-right {
+  bottom: 124px;
+}
+.where .maplibregl-ctrl-attrib {
+  font-size: 11px;
+  line-height: 20px;
+}
+
+dialog {
+  position: fixed;
+  inset: auto 0 0;
+  width: 100%;
+  max-width: 560px;
+  max-height: 88dvh;
+  margin: 0 auto;
+  padding: 24px 20px max(20px, env(safe-area-inset-bottom));
+  overflow: auto;
+  border: 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--paper);
+  color: inherit;
+}
+dialog::backdrop {
+  background: #221a3a99;
+}
+dialog h2 {
+  margin-bottom: 20px;
+  font-size: 30px;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+dialog ol {
+  display: grid;
+  gap: 22px;
+}
+dialog ol li {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 14px;
+}
+dialog ol svg {
+  width: 34px;
+}
+dialog h3 {
+  font-size: 19px;
+}
+dialog li a {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 9px 16px;
+  border-radius: 12px;
+  background: var(--sun);
+  font-weight: 700;
+  text-decoration: none;
+}
+.credit {
+  margin-top: 24px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.credit a {
+  color: inherit;
+}
+.close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.dates ul {
+  margin: 0 -8px;
+}
+.dates b {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+@media (min-width: 760px) {
+  .spot {
+    grid-template-rows: minmax(0, 52%) auto minmax(0, 1fr);
+  }
+  .sheet {
+    left: 24px;
+    right: auto;
+    bottom: 24px;
+    width: 380px;
+    padding: 20px;
+    border-radius: 22px;
+  }
+  .light {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .light .sheet {
+    position: absolute;
+    bottom: 72px;
+  }
+  .light .wear {
+    left: 428px;
+  }
+  .by {
+    position: fixed;
+    bottom: 10px;
+  }
+  .light .by {
+    bottom: 58px;
+  }
+  .ask {
+    top: 24px;
+    left: 24px;
+    right: auto;
+    width: 420px;
+    padding: 20px;
+    border-radius: 22px;
+  }
+  .strip {
+    position: static;
+    margin-top: 18px;
+    padding: 0;
+    box-shadow: none;
+  }
+  .strip header {
+    margin: 0 2px 8px;
+  }
+  .cards {
+    display: block;
+    max-height: calc(100dvh - 270px);
+    margin: 0 -6px -6px;
+    padding: 0;
+    overflow: hidden auto;
+  }
+  .cards button {
+    width: 100%;
+    height: auto;
+    min-height: 52px;
+    padding: 7px 10px 7px 12px;
+    border-radius: 12px;
+    background: none;
+  }
+  .cards span {
+    white-space: normal;
+  }
+  .where:has(.strip) .maplibregl-ctrl-bottom-right {
+    bottom: 0;
+  }
+  dialog {
+    inset: 0;
+    height: fit-content;
+    margin: auto;
+    padding: 28px;
+    border-radius: 24px;
+  }
+}
+@media (max-width: 350px) {
+  .ask h1 {
+    font-size: 24px;
+  }
+  .ask input {
+    font-size: 18px;
+  }
+}

@@ -1,0 +1,30 @@
+# One small container behind a tunnel: nothing but this machine can reach the port.
+name: ${NAME:-eclipse-preview}
+services:
+  site:
+    build: .
+    image: ${IMAGE:-eclipse-spot:latest}
+    init: true
+    restart: unless-stopped
+    environment:
+      NOINDEX: ${NOINDEX:-1}
+      SITE_URL: ${SITE_URL:-}
+      AT_ONCE: ${AT_ONCE:-12}
+      CACHE_GB: ${CACHE_GB:-5}
+      COPY_DIR: /copy
+    ports: ['127.0.0.1:${PORT:-4180}:4180']
+    # Our own copy of the map (data/COPY.md). Without it there are no houses and no search.
+    volumes: ['cache:/cache', '${COPY:-./copy}:/copy:ro']
+    read_only: true
+    tmpfs: ['/tmp:size=64m']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 1500m
+    memswap_limit: 1500m
+    # Last in line for the processor: the sites next door go first.
+    cpus: 3
+    cpu_shares: 256
+    pids_limit: 200
+    logging: { driver: json-file, options: { max-size: 5m, max-file: '3' } }
+volumes:
+  cache:

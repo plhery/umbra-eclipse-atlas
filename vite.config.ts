@@ -1,66 +1,49 @@
-import { sites } from '@openai/sites-vite-plugin';
-import tailwindcss from '@tailwindcss/postcss';
-import vinext from 'vinext';
-import { defineConfig } from 'vite';
-import hostingConfig from './.openai/hosting.json';
+import preact from '@preact/preset-vite';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 
-const SITE_CREATOR_PLACEHOLDER_DATABASE_ID =
-  '00000000-0000-4000-8000-000000000000';
+/** What the site is called, and where its code is. Here and nowhere else. */
+const NAME = 'Cover the Sun';
+const CODE = 'https://github.com/plhery/umbra-eclipse-atlas';
 
-const { d1, r2 } = hostingConfig;
-
-// macOS Seatbelt blocks FSEvents, so Codex previews need polling for HMR.
-const isCodexSeatbeltSandbox = process.env.CODEX_SANDBOX === 'seatbelt';
-
-const localBindingConfig = {
-  main: 'vinext/server/app-router-entry',
-  compatibility_flags: ['nodejs_compat'],
-  d1_databases: d1
-    ? [
-        {
-          binding: d1,
-          database_name: 'site-creator-d1',
-          database_id: SITE_CREATOR_PLACEHOLDER_DATABASE_ID,
-        },
-      ]
-    : [],
-  r2_buckets: r2
-    ? [
-        {
-          binding: r2,
-          bucket_name: 'site-creator-r2',
-        },
-      ]
-    : [],
+const named: Plugin = {
+  name: 'named',
+  transformIndexHtml: (html) => html.replaceAll('%NAME%', NAME).replaceAll('%CODE%', CODE),
+  /** For whoever puts it on the home screen of a phone. */
+  generateBundle() {
+    const icon = (src: string, sizes: string, type: string, purpose: string) => ({
+      src,
+      sizes,
+      type,
+      purpose,
+    });
+    const source = JSON.stringify({
+      name: NAME,
+      short_name: NAME,
+      start_url: './',
+      display: 'standalone',
+      background_color: '#a9d8e2',
+      theme_color: '#a9d8e2',
+      icons: [
+        icon('./icon.svg', 'any', 'image/svg+xml', 'any'),
+        icon('./icon-512.png', '512x512', 'image/png', 'any maskable'),
+      ],
+    });
+    this.emitFile({ type: 'asset', fileName: 'app.webmanifest', source });
+  },
 };
 
-export default defineConfig(async () => {
-  // Keep Wrangler and Miniflare state project-local. These are non-secret tool
-  // settings; application environment belongs in ignored `.env*` files.
-  process.env.WRANGLER_WRITE_LOGS ??= 'false';
-  process.env.WRANGLER_LOG_PATH ??= '.wrangler/logs';
-  process.env.MINIFLARE_REGISTRY_PATH ??= '.wrangler/registry';
-
-  // Wrangler snapshots its log path while the Cloudflare plugin is imported.
-  const { cloudflare } = await import('@cloudflare/vite-plugin');
-
-  return {
-    css: { postcss: { plugins: [tailwindcss()] } },
-    optimizeDeps: {
-      // MapLibre loads its worker as a sibling module. Pre-bundling the package
-      // rewrites that URL into Vite's deps cache, where the worker is absent.
-      exclude: ['maplibre-gl'],
-    },
-    server: isCodexSeatbeltSandbox
-      ? { watch: { useFsEvents: false, usePolling: true } }
-      : undefined,
-    plugins: [
-      vinext(),
-      sites(),
-      cloudflare({
-        viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] },
-        config: localBindingConfig,
-      }),
-    ],
-  };
+// Relative base: the built site works from any folder, not only a domain root.
+export default defineConfig({
+  base: './',
+  plugins: [preact(), named],
+  build: {
+    target: 'es2022',
+    chunkSizeWarningLimit: 900,
+    rollupOptions: { input: ['index.html', 'about.html'] },
+  },
+  server: {
+    proxy: Object.fromEntries(['/around', '/hills', '/find'].map((p) => [p, 'http://localhost:4180'])),
+  },
+  test: { include: ['tests/**/*.test.ts'], testTimeout: 60000 },
 });

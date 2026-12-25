@@ -1,72 +1,62 @@
-# Umbra
+# Cover the Sun
 
-A mobile-first solar eclipse atlas for exploring the Moon’s shadow and planning what you will see from any point on Earth.
+![A black Sun with a bright rim over trees and a house at dusk](public/share.jpg)
 
-**[Open the live atlas →](https://umbra-eclipse.plhery.com/)**
+**[umbra-eclipse.plhery.com](https://umbra-eclipse.plhery.com)**
 
-![Umbra showing the February 6, 2027 annular eclipse path across Patagonia and the South Atlantic](public/readme-screenshot.jpg)
+Type a hotel, a beach or an address, and see whether you will see the eclipse from exactly there: what stands in front of the Sun, how tall it is, and how far to walk to get clear of it. It has the 31 total and ring eclipses from 2027 to 2049. Houses, streets and search are there for the paths we have a map of, 2 August 2027 so far. For the others it knows the times, the hills and the towns, and says so.
 
-## What it does
+1. Search, use where you are, or tap the map. The dark band is where it goes dark; each town shows for how long.
+2. The top half is the view from that spot, the bottom half is the ground seen from above, with the shadows at that minute. Drag the ground to stand somewhere else, drag the time to see the Sun move.
+3. The answer is one line: "You'll see it", what is in the way, or "Can't tell from here". "Move me" goes to the nearest clear place.
 
-- Browse 11,898 solar eclipses from astronomical year −1999 through 3000.
-- Follow the central path, partial-visibility region, center line, and moving shadow.
-- Tap or click anywhere for local contact times, coverage, totality or annularity duration, Sun altitude, and azimuth.
-- See upcoming total and partial eclipses for a selected location.
-- Check the terrain skyline automatically in the direction of maximum eclipse, with links to PeakFinder, Google Maps, and Street View.
-- Scrub or play the eclipse timeline, switch map and analysis layers, and compare up to three events.
-- Share an exact map state, save locations, add an eclipse to a calendar, or export GeoJSON, KML/KMZ, GPX, and CSV.
+## Run
 
-The interface is designed mobile-first for use in the field, while keeping the deeper planning and analysis tools available on larger screens.
-
-## Run locally
-
-Umbra requires Node.js 22.13 or newer and pnpm.
-
-```bash
-corepack enable
-pnpm install
-cp .env.example .env.local
-pnpm dev
+```sh
+npm install
+npm run dev     # the server on 4180, Vite in front of it
+npm test
+npm run build
+npm start       # serves dist/ and the squares on 4180
 ```
 
-Open [http://localhost:3000](http://localhost:3000). No API keys or database are required.
+`PORT`, `CACHE_DIR`, `CACHE_GB` (20), `AT_ONCE` (10), `HANDS` (2), `COPY_DIR`, `SITE_DIR`, `SITE_URL` and `NOINDEX` change the server. The map of a path is made once with `data/copy.sh` (`data/COPY.md`). `data/warm.ts` then asks the site for what people will want first. Without a map, `LIVE_MAP=1` reads Overture's own tiles: for your own machine only, they don't allow it on a public site.
 
-Before opening a pull request:
+The name and the address of the code are in one place, the top of `vite.config.ts`.
 
-```bash
-pnpm test
-pnpm lint
-pnpm build
+Outside Spain there is no photo we may show, so the ground is drawn from the same heights. `VITE_WORLD_PHOTO=on`, set for both the build and the server, shows Esri's photo on your own machine.
+
+## Where things are
+
+- `server/`: makes one square of the world at a time (up to 300 m wide, 512 x 512 cells) with the height of every tree and building and how sure that height is, and keeps it on disk. `sources.ts` reads the open data, `tile.ts` puts it together, on the threads of `hands.ts`, `limits.ts` holds the queue and the share of each visitor. `copy.ts` and `names.ts` read our own copy of the map and answer a search from its names.
+- `src/judge.ts`: the answer, without any screen code (nor in `eclipse.ts` and `path.ts`). Every height has a doubt. "You'll see it" needs the tallest guess to stay under the Sun from the first dark second to the last.
+- `src/around.ts`, `src/ground.ts`: the squares around a spot, and the hills up to the horizon.
+- `src/stage.ts`: ties a spot, its squares and its answer together.
+- `src/eclipse.ts`: Besselian elements and every time, duration and height of the Sun. `tests/reference.json` holds the values it is checked against. `src/path.ts`: the dark band and the Moon's shadow on the map.
+- `src/view.ts`, `src/floor.ts`, `src/scene.ts`: draw the view and the ground.
+- `src/where.tsx`, `src/spot.tsx`: the two screens. `about.html`: sources and privacy.
+- `src/mapped.ts`: the eclipses we have a map of.
+- `src/count.ts`: counts visits and five taps on the public address, never a place.
+
+## Data
+
+`DATA.md` lists every source with its licence, what it allows on a public site and the credit it asks for.
+
+The towns, paths and weather in `src/data` are made by the scripts in `data/`:
+
+```sh
+node data/elements.ts                      # Besselian elements of every eclipse
+node data/hours.ts                         # which hours of weather each path needs
+uv run data/clouds.py 2027-08-02 9,10,11   # clear days, 2006 to 2025, one eclipse at a time
+node data/bake.ts                          # towns, paths, suggestions
 ```
 
-## Project structure
+Put `cities15000.txt` and `cities500.txt` from GeoNames in `data/raw` first; each script says at the top what else it needs. A day counts as clear when cloud cover at the hour of the eclipse was 30% or less.
 
-- `components/eclipse-explorer.tsx` — the atlas interface and interaction state
-- `lib/eclipse.ts` — eclipse catalogue, geometry, and local circumstances
-- `lib/map-data.ts` — MapLibre sources, layers, and calculated overlays
-- `lib/services.ts` — geocoding, elevation, and terrain skyline helpers
-- `app/api/geocode/route.ts` — rate-limited OpenStreetMap geocoding proxy
-- `DESIGN.md` — product principles, personas, and interface priorities
+## Before this
 
-## Analytics
+Until December 2026 this address and this repository were Umbra, an eclipse atlas. Its last version is the branch `umbra-v1`.
 
-The public deployment uses self-hosted Umami for pageviews and named product actions.
-See [ANALYTICS.md](ANALYTICS.md) for events, privacy boundaries, iOS support, and verification.
+## Licence
 
-## Calculations and data
-
-Eclipse predictions use Besselian elements from NASA’s Five Millennium Canon through [`@astronomy-bundle/solar-eclipse`](https://github.com/andrmoel/astronomy-bundle-js). Map data and geocoding come from OpenStreetMap; terrain profiles use Open-Meteo’s Copernicus DEM elevation service. Other map styles retain the attribution shown directly on the map.
-
-Umbra is a planning aid, not an official prediction service. Small differences can result from atmospheric refraction, terrain resolution, ΔT, and the Moon’s irregular limb. Verify critical plans against an official source.
-
-Never look at the bright Sun without certified eclipse glasses. Ordinary sunglasses are not safe; eye protection comes off only during the fully total phase of a total solar eclipse.
-
-## Contributing
-
-Bug reports and focused improvements are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) before making a substantial change. Security issues should be reported privately as described in [SECURITY.md](SECURITY.md).
-
-Umbra is an independent clean-room project inspired by [Xavier Jubier’s interactive eclipse maps](http://xjubier.free.fr/en/site_pages/SolarEclipsesGoogleMaps.html).
-
-## License
-
-The source code is available under the [MIT License](LICENSE). Third-party maps, catalogue data, imagery, fonts, and services remain subject to their respective terms.
+The code is under the MIT licence (`LICENSE`). The map data keeps its own licences: `DATA.md`.

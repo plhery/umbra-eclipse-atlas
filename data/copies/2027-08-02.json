@@ -1,0 +1,68 @@
+{
+  "eclipse": "2027-08-02",
+  "release": "2026-12-16.0",
+  "made": "2026-12-24T21:58:00.629Z",
+  "kilometresPastThePath": 5,
+  "licence": "ODbL 1.0, https://opendatacommons.org/licenses/odbl/1-0/",
+  "credit": "© OpenStreetMap contributors, Overture Maps Foundation",
+  "map": "https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/2026-12-16.0/",
+  "names": [
+    {
+      "url": "https://download1.graphhopper.com/public/asia/arabian-peninsula/photon-dump-arabian-peninsula-1.0-latest.jsonl.zst",
+      "bytes": 89301536,
+      "changed": "Mon, 21 Dec 2026 07:30:38 GMT",
+      "sha256": "a2d93c462cfc9b8b17fe36f92fff0e99cb2f172b280fc39055ec15734d168659"
+    },
+    {
+      "url": "https://download1.graphhopper.com/public/africa/horn-of-africa/photon-dump-horn-of-africa-1.0-latest.jsonl.zst",
+      "bytes": 13609423,
+      "changed": "Mon, 21 Dec 2026 07:30:39 GMT",
+      "sha256": "4455a3b67f1814f2b1b2f7f8798af2a5f53d01a152aef1872cbcc3af601b6df9"
+    },
+    {
+      "url": "https://download1.graphhopper.com/public/africa/northern-africa/photon-dump-northern-africa-1.0-latest.jsonl.zst",
+      "bytes": 217983127,
+      "changed": "Mon, 21 Dec 2026 07:31:11 GMT",
+      "sha256": "6a672e46a7f32cbe162d648ab86d62b5c4c9e73ee84e3d6902aca3f68ad27d51"
+    },
+    {
+      "url": "https://download1.graphhopper.com/public/europe/spain/photon-dump-spain-1.0-latest.jsonl.zst",
+      "bytes": 516116426,
+      "changed": "Mon, 21 Dec 2026 07:31:09 GMT",
+      "sha256": "f215b348e7dd7503f06f6ec301fdcc40374e0f705ffce46b022b0563aee8d02c"
+    }
+  ],
+  "files": {
+    "buildings": {
+      "zoom": 14,
+      "asked": 794033,
+      "there": 133171,
+      "inFile": 134252,
+      "different": 0,
+      "bytes": 1398758074,
+      "sha256": "3964f1b25bf1f6807815bb5e5261da031c4c8598b44fd0d91c23b3171d6fc2f8"
+    },
+    "transportation": {
+      "zoom": 14,
+      "asked": 794033,
+      "there": 99219,
+      "inFile": 100043,
+      "different": 0,
+      "bytes": 729387309,
+      "sha256": "032f9105bf5e74203ea36f13d5121a73b5548a0e55dda58d2f3e4a54803c678a"
+    },
+    "base": {
+      "zoom": 13,
+      "asked": 200818,
+      "there": 200818,
+      "inFile": 221424,
+      "different": 0,
+      "bytes": 397339245,
+      "sha256": "cb7e1bf41ddd48c8262920c8ce91a6e102060d0e5cfa29715d6aa91b28555c8e"
+    },
+    "names": {
+      "bytes": 234446848,
+      "sha256": "91f157415257301cb611ff3ee8a2b51374fd7873fe3e8df23e4597c196295c11"
+    }
+  }
+}

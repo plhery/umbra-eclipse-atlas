@@ -1,0 +1,177 @@
+// Our own search: every town, street, house number, hotel and beach along one path, in one SQLite file.
+// data/names.ts makes that file from OpenStreetMap names; here it is only read.
+import { DatabaseSync, type StatementSync } from 'node:sqlite';
+
+export type Found = {
+  id: string;
+  lat: number;
+  lon: number;
+  name: string;
+  more: string;
+  /** West, north, east, south: for a town or a region. */
+  box?: [number, number, number, number];
+};
+
+/** One spelling for everybody: no capitals, no accents, no vowel marks, one kind of Arabic alef. */
+export const plain = (s: string) =>
+  s
+    .normalize('NFKD')
+    .replace(/[\p{M}\u0640‘’'`ʿʾ]/gu, '')
+    .toLowerCase()
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+
+/** Kilometres, roughly: good enough to say which of two is nearer. */
+const far = (aLat: number, aLon: number, bLat: number, bLon: number) =>
+  111 * Math.hypot(aLat - bLat, (aLon - bLon) * Math.cos((aLat * Math.PI) / 180));
+
+/** How many letters to add, drop, change or swap to get from one word to another; 9 when it is more than two. */
+export function apart(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 2) return 9;
+  let [older, old] = [[] as number[], Array.from({ length: b.length + 1 }, (_, j) => j)];
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) {
+      row[j] = Math.min(old[j] + 1, row[j - 1] + 1, old[j - 1] + +(a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1])
+        row[j] = Math.min(row[j], older[j - 2] + 1);
+    }
+    if (Math.min(...row) > 2) return 9;
+    [older, old] = [old, row];
+  }
+  return old[b.length];
+}
+
+type Row = {
+  id: number;
+  osm: string;
+  name: string;
+  more: string;
+  lat: number;
+  lon: number;
+  box: string | null;
+  weight: number;
+};
+/** Places looked at before choosing the best: they come most important first. */
+const MANY = 1500;
+/** What a town weighs, at least. Streets, hotels and hamlets weigh less. */
+const TOWN = 0.45;
+const NUMBER = /^\d{1,4}\p{L}?$/u;
+
+export class Names {
+  private readonly match: StatementSync;
+  private readonly house: StatementSync;
+  private readonly words: StatementSync;
+  private readonly named: StatementSync;
+
+  constructor(file: string) {
+    const db = new DatabaseSync(file, { readOnly: true });
+    db.exec('PRAGMA mmap_size = 0; PRAGMA cache_size = -16000');
+    this.match = db.prepare(
+      `SELECT p.* FROM (SELECT rowid AS r FROM word WHERE word MATCH ? ORDER BY rowid LIMIT ${MANY}) JOIN place p ON p.id = r`,
+    );
+    this.named = db.prepare(
+      'SELECT p.* FROM (SELECT rowid AS r FROM word WHERE word MATCH ? ORDER BY rowid LIMIT 5) JOIN place p ON p.id = r',
+    );
+    this.house = db.prepare('SELECT lat, lon, osm FROM house WHERE street = ? AND number = ?');
+    this.words = db.prepare('SELECT w, n FROM known WHERE w >= ? AND w < ? AND length(w) BETWEEN ? AND ?');
+  }
+
+  /** All words must be there, one of them at least in the name; the last one may still be being typed. */
+  private rows(words: string[]) {
+    if (!words.length) return [];
+    const each = words.map((w, i) => `"${w}"${i === words.length - 1 && w.length > 1 ? '*' : ''}`);
+    return this.match.all(`(name : (${each.join(' OR ')})) AND ${each.join(' AND ')}`) as unknown as Row[];
+  }
+  /** The known word most like one nobody ever wrote. */
+  private mend(word: string, last: boolean) {
+    if (word.length < 4 || NUMBER.test(word)) return word;
+    if (this.match.get(`"${word}"${last ? '*' : ''}`)) return word;
+    const most = word.length < 7 ? 1 : 2;
+    let best = { w: word, score: Infinity };
+    const to = last ? 40 : word.length + most;
+    const close = this.words.all(word[0], word[0] + '\uffff', word.length - most, to) as {
+      w: string;
+      n: number;
+    }[];
+    for (const { w, n } of close) {
+      const d = Math.min(apart(word, w), last ? apart(word, w.slice(0, word.length)) + 0.2 : 9);
+      const score = d - Math.log10(n + 1) / 10;
+      if (d <= most + 0.2 && score < best.score) best = { w, score };
+    }
+    return best.w;
+  }
+
+  find(asked: string, near: { lat: number; lon: number }, limit = 8): Found[] {
+    let words = plain(asked).split(' ').filter(Boolean).slice(0, 10);
+    const found = this.look(words, near);
+    if (!found.length) {
+      const mended = words.map((w, i) => this.mend(w, i === words.length - 1));
+      if (mended.join() !== words.join()) found.push(...this.look((words = mended), near));
+    }
+    const seen = new Set<string>();
+    return found
+      .filter(({ name, more }) => !seen.has(name + more) && seen.add(name + more))
+      .slice(0, limit)
+      .map(({ osm, lat, lon, name, more, box }) => ({
+        id: osm,
+        lat,
+        lon,
+        name,
+        more,
+        ...(box && { box: JSON.parse(box) }),
+      }));
+  }
+
+  /** "hotel tetouan", "tetouan hotel": the town somebody names beside what they look for. */
+  private town(words: string[]) {
+    for (let n = Math.min(3, words.length - 1); n > 0; n--)
+      for (const some of [words.slice(-n), words.slice(0, n)]) {
+        const said = some.join(' ');
+        const rows = this.named.all(
+          `name : (${some.map((w) => `"${w}"`).join(' AND ')})`,
+        ) as unknown as Row[];
+        // Tanger for Tangier, Louxor for Luxor.
+        const close = said.length > 4 ? 2 : 0;
+        const town = rows.find((r) => r.weight >= TOWN && apart(plain(r.name), said) <= close);
+        if (town) return town;
+      }
+  }
+
+  private look(words: string[], near: { lat: number; lon: number }) {
+    const said = words.join(' ');
+    const town = this.town(words);
+    const all = this.rows(words).map((r) => ({
+      ...r,
+      score:
+        this.score(r, said, near) + (town ? 0.8 * Math.exp(-far(town.lat, town.lon, r.lat, r.lon) / 12) : 0),
+    }));
+    // A number may be that of a house: find the street, then the door.
+    for (const number of words.filter((w) => NUMBER.test(w))) {
+      const rest = words.filter((w) => w !== number);
+      const street = rest.join(' ');
+      const some = this.rows(rest)
+        .map((r) => ({ ...r, score: this.score(r, street, near) }))
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 60);
+      for (const r of some) {
+        const door = this.house.get(r.id, number) as { lat: number; lon: number; osm: string } | undefined;
+        if (door) all.push({ ...r, ...door, name: `${r.name} ${number}`, box: null, score: r.score + 2 });
+      }
+      // Nobody mapped that door: the street is the next best thing.
+      if (!all.length) all.push(...some);
+    }
+    return all.sort((a, b) => b.score - a.score);
+  }
+  private score(r: Row, said: string, near: { lat: number; lon: number }) {
+    const name = plain(r.name);
+    return (
+      r.weight * 1.5 +
+      (name === said ? 1 : name.startsWith(said) || said.startsWith(name) ? 0.5 : 0) +
+      0.6 * Math.exp(-far(near.lat, near.lon, r.lat, r.lon) / 150)
+    );
+  }
+}
