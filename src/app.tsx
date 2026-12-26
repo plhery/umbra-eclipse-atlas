@@ -6,7 +6,7 @@ import { km } from './geo';
 import { Close } from './icons';
 import { housesAt } from './mapped';
 import { code, L } from './lang';
-import { loadAtlas, type Atlas, type Place } from './places';
+import { loadAtlas, loadFew, type Atlas, type Place } from './places';
 import { Spot } from './spot';
 import { Where, type At } from './where';
 import { day, lands, lasting } from './words';
@@ -78,7 +78,9 @@ const slug = (p: Place) => `${p.name},${p.country}`;
 
 export function App() {
   const [view, setView] = useState(() => (former(), resume(), read()));
+  /** The few towns it opens with, then all of them. */
   const [atlas, setAtlas] = useState<Atlas | null>(null);
+  const asked = useRef(false);
   /** The last spot, to come back to on the map. */
   const [last, setLast] = useState<At | null>(view.at);
   const [visit, setVisit] = useState(0);
@@ -97,9 +99,17 @@ export function App() {
     return (view.town && atlas?.find(name, country)) || null;
   }, [atlas, view.town]);
 
-  useEffect(() => {
-    // Nothing goes without it.
+  /** All the towns: as soon as something needs them, or when there is nothing left to fetch before. */
+  const all = () => {
+    if (asked.current) return;
+    asked.current = true;
     again(() => loadAtlas(code), Infinity).then(setAtlas);
+  };
+  useEffect(() => {
+    if (at || (view.town && atlas && !town)) all();
+  }, [at, view.town, atlas]);
+  useEffect(() => {
+    if (!at) again(() => loadFew(code)).then((few) => setAtlas((now) => now ?? few), all);
     const back = () => {
       const [from, to] = [here.current, read()];
       // Out of a town and back to the whole path: whatever spot came before is over.
@@ -164,12 +174,12 @@ export function App() {
         onGo={goSpot}
         onTown={goTown}
         onDates={() => dates.current?.showModal()}
+        onSettled={all}
       />
-      {at && !atlas && <main class="spot" />}
-      {at && atlas && (
+      {at && (
         <Spot
           key={visit}
-          atlas={atlas}
+          atlas={atlas?.whole ? atlas : null}
           eclipse={eclipse}
           at={at}
           from={town}

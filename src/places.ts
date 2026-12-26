@@ -17,6 +17,8 @@ export type Place = {
 };
 
 export type Packed = {
+  /** Only in the short list: which of all the towns these are. */
+  ids?: number[];
   zones: string[];
   names: string;
   countries: string;
@@ -40,36 +42,62 @@ export const fold = (s: string) =>
     .replace(/ى/g, 'ي')
     .replace(/ة/g, 'ه');
 
+const CLOCKS = new Map<string, { name: string; hours: string }>();
+/** What this browser calls a time zone, often by its old name, and what its clock says in winter and in summer. */
+function clockOf(timeZone: string) {
+  const known = CLOCKS.get(timeZone);
+  if (known) return known;
+  const at = new Intl.DateTimeFormat('en', { timeZone, timeZoneName: 'longOffset' });
+  const hours = [Date.UTC(2027, 0), Date.UTC(2027, 6)].map((t) => at.format(t)).join();
+  const clock = { name: at.resolvedOptions().timeZone, hours };
+  CLOCKS.set(timeZone, clock);
+  return clock;
+}
+
 const CELL = 2;
 const cell = (lat: number, lon: number) =>
   `${Math.floor(lat / CELL)},${Math.floor((turn(lon) + 180) / CELL)}`;
 
-/** Every town the site knows, biggest first. */
+/** Every town the site knows, or the few it opens with, biggest first. */
 export class Atlas {
   readonly places: Place[];
+  /** Whether it knows them all: only then the nearest town is the nearest, and a name it doesn't know is unknown. */
+  readonly whole: boolean;
+  private numbered: Place[] = [];
   private cells = new Map<string, Place[]>();
 
-  constructor(p: Packed, said: Said['towns'] = {}) {
-    this.places = p.names.split('\n').map((line, id) => {
+  constructor(p: Packed, said: Said['towns'] = {}, few?: Atlas | null) {
+    this.whole = !p.ids;
+    this.places = p.names.split('\n').map((line, i) => {
+      const id = p.ids?.[i] ?? i;
+      // One and the same as before, or the page would think it is another one.
+      const same = few?.at(id);
+      if (same) return same;
       const [name, also = ''] = line.split('|');
       return {
         id,
         name,
         called: said[id]?.split('|')[0] || name,
-        lat: p.lat[id] / 1000,
-        lon: p.lon[id] / 1000,
-        country: p.countries.slice(id * 2, id * 2 + 2),
-        zone: p.zones[p.zone[id]],
-        people: p.people[id],
+        lat: p.lat[i] / 1000,
+        lon: p.lon[i] / 1000,
+        country: p.countries.slice(i * 2, i * 2 + 2),
+        zone: p.zones[p.zone[i]],
+        people: p.people[i],
         search: ` ${fold(name)} ${fold(also)}${said[id] ? ` ${fold(said[id])}` : ''}`,
       };
     });
     for (const place of this.places) {
+      this.numbered[place.id] = place;
       const key = cell(place.lat, place.lon);
       const list = this.cells.get(key);
       if (list) list.push(place);
       else this.cells.set(key, [place]);
     }
+  }
+
+  /** The town of that number. */
+  at(id: number): Place | undefined {
+    return this.numbered[id];
   }
 
   /** Towns within about `degrees` of a point, biggest first within each cell. */
@@ -104,7 +132,20 @@ export class Atlas {
   /** The biggest town that shares the device's clock: a guess good enough to start from, with nothing to ask. */
   fromZone(zone: string) {
     const city = fold(zone.split('/').pop()!.replace(/_/g, ' '));
-    const same = this.places.filter((p) => p.zone === zone);
+    let same = this.places.filter((p) => p.zone === zone);
+    // Chrome still says Asia/Calcutta. And on an island without a town, one as far from Greenwich will do.
+    if (!same.length && /^(?!Etc)\w+\//.test(zone)) {
+      const { name, hours } = clockOf(zone);
+      const area = zone.split('/')[0];
+      const known = [...new Set(this.places.map((p) => p.zone))].map((z) => ({ z, ...clockOf(z) }));
+      const alike = known.filter((k) => k.hours === hours);
+      const by = [
+        known.filter((k) => k.name === name),
+        alike.filter((k) => k.z.startsWith(area)),
+        alike,
+      ].find((some) => some.length);
+      same = this.places.filter((p) => by?.some((k) => k.z === p.zone));
+    }
     return (
       same.find((p) => p.search.includes(` ${city} `)) ??
       same[0] ??
@@ -145,6 +186,14 @@ export class Atlas {
   }
 }
 
+let few: Atlas | null = null;
+/** The towns the opening needs, a tenth of all: data/few.ts. */
+export async function loadFew(code: string) {
+  const files = import.meta.glob<{ default: Packed & { said: Said['towns'] } }>('./data/few/*.json');
+  const { said, ...towns } = (await files[`./data/few/${code}.json`]()).default;
+  return (few = new Atlas(towns, said));
+}
+/** All of them: a big file on a slow line. */
 export async function loadAtlas(code = 'en') {
   const said = import.meta.glob<{ default: Said }>('./data/said/*.json');
   const [towns, other] = await Promise.all([
@@ -152,5 +201,5 @@ export async function loadAtlas(code = 'en') {
     // In English rather than not at all.
     said[`./data/said/${code}.json`]?.().catch(() => null),
   ]);
-  return new Atlas(towns.default as Packed, other?.default.towns);
+  return new Atlas(towns.default as Packed, other?.default.towns, few);
 }

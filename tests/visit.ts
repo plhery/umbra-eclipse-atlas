@@ -150,6 +150,38 @@ await visit(
     );
   },
 );
+await visit(
+  'a slow line: best seats and map without the long list of towns, a search and a spot wait for it',
+  { ...phone, serviceWorkers: 'block' },
+  async (p) => {
+    let [asked, go] = [0, () => {}];
+    const line = new Promise<void>((ok) => (go = ok));
+    await p.route(/assets\/places-/, async (r) => (asked++, await line, r.continue()));
+    await p.reload();
+    const card = p.locator('.cards button').first();
+    const seat = await card.innerText();
+    await p.waitForSelector('.map[data-ready]');
+    await p.locator('form input').tap();
+    await p.keyboard.type('zahara');
+    await p.waitForFunction(() => document.querySelector('.note')?.textContent === 'Looking…');
+    await p.locator('form button').tap();
+    await card.tap();
+    await p.locator('.cards button svg').first().waitFor();
+    await p.locator('.cards button').first().tap();
+    assert.equal(await p.locator('.sheet h1').innerText(), 'Looking…');
+    await p.locator('.leave').tap();
+    assert.equal(asked, 1);
+    go();
+    await p.locator('.cards button').first().tap();
+    await answered(p);
+    await p.locator('.leave').tap();
+    await p.locator('.back').tap();
+    await p.waitForTimeout(1500);
+    assert.equal(await card.innerText(), seat);
+    await type(p, 'zahara');
+    assert.match(await p.locator('.found button').first().innerText(), /^Zahara/);
+  },
+);
 await visit('a map that lost its line gets the rest of itself later', phone, async (p) => {
   const tiles: string[] = [];
   p.on('response', (r) => r.ok() && /openfreemap.*\.pbf/.test(r.url()) && tiles.push(r.url()));

@@ -27,7 +27,8 @@ import {
 } from './words';
 
 type Props = {
-  atlas: Atlas;
+  /** Not here yet: without all the towns nobody knows what time it is there. */
+  atlas: Atlas | null;
   eclipse: Coming;
   at: At;
   /** The town it was chosen from, if any. */
@@ -66,6 +67,7 @@ export function Spot({ atlas, eclipse, at, from, onBack, onTown, onSpot, onAnswe
   /** Where one stands now, before it is in the address. */
   const here = useRef<Parameters<typeof onMove>[0]>(null);
   useEffect(() => {
+    if (!atlas) return;
     let last = '';
     let rest = 0;
     const s = (stage.current = new Stage(
@@ -124,7 +126,7 @@ export function Spot({ atlas, eclipse, at, from, onBack, onTown, onSpot, onAnswe
       clearTimeout(rest);
       s.destroy();
     };
-  }, []);
+  }, [!atlas]);
 
   const zone = told?.town.zone ?? 'UTC';
   const act = () => {
@@ -155,7 +157,7 @@ export function Spot({ atlas, eclipse, at, from, onBack, onTown, onSpot, onAnswe
     setTimeout(() => setSent(false), 1600);
   };
   const label = !told
-    ? ''
+    ? L.looking
     : told.act === 'sure'
       ? L.ready
       : told.act === 'move'
@@ -252,7 +254,7 @@ export function Spot({ atlas, eclipse, at, from, onBack, onTown, onSpot, onAnswe
         </button>
       </div>
       <section class="sheet" ref={sheet} aria-live="polite">
-        <h1>{told && tight(told.big)}</h1>
+        <h1>{told ? tight(told.big) : L.looking}</h1>
         <p>{told && tight(told.line)}</p>
         <a class="by" href="about.html" target="_blank">
           {bare

@@ -139,7 +139,7 @@ function sweep(m: Atlasmap, eclipse: Coming, line: Step[]) {
 type Props = {
   /** Behind a spot: nothing to press or to read here meanwhile. */
   away: boolean;
-  /** Not here yet, or not wanted yet. */
+  /** Not here yet, or not wanted yet. At first only a few towns. */
   atlas: Atlas | null;
   eclipse: Coming;
   /** Where the visitor was last, to come back to. */
@@ -151,6 +151,8 @@ type Props = {
   onGo(at: At): void;
   onTown(town: Place | null): void;
   onDates(): void;
+  /** The map is there, or somebody is about to search. */
+  onSettled(): void;
 };
 
 /** The place someone starts from, by the clock of their device. */
@@ -167,7 +169,7 @@ const around = (all: { lat: number; lon: number }[]): LngLatBoundsLike => [
   [Math.max(...all.map((p) => p.lon)), Math.max(...all.map((p) => p.lat))],
 ];
 
-export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDates }: Props) {
+export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDates, onSettled }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<Atlasmap | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -184,6 +186,13 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
   const [note, setNote] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
   const act = useRef({ onGo, onTown, open: (_: number) => {} });
+  /** The few will do for the map and the best seats: neither starts over when the others come. */
+  const known = useRef(atlas);
+  known.current = atlas;
+  const some = !!atlas;
+  const whole = atlas?.whole ? atlas : null;
+  /** Puts the towns on the map. */
+  const print = useRef<((atlas: Atlas) => void) | null>(null);
 
   useEffect(() => {
     let gone = false;
@@ -198,9 +207,20 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
     };
   }, [eclipse, town]);
 
+  useEffect(() => {
+    let gone = false;
+    loadSkies(eclipse.date).then(
+      (s) => !gone && setSkies(s),
+      () => {},
+    );
+    return () => {
+      gone = true;
+    };
+  }, [eclipse]);
+
   const good = useMemo(
     () => (atlas && skies ? goodTowns(eclipse, atlas, skies, homeOf(atlas)) : []),
-    [eclipse, atlas, skies],
+    [eclipse, some, skies],
   );
   const spots = town && stands?.town === town ? stands.all : null;
   const cards = useMemo<Card[]>(
@@ -233,27 +253,30 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
   act.current = { onGo, onTown, open };
 
   useEffect(() => {
-    if (!atlas) return;
+    if (!known.current) return;
+    const few = known.current;
     let gone = false;
     let made: Atlasmap | null = null;
     (async () => {
-      const skies = loadSkies(eclipse.date).catch(() => null);
-      skies.then((s) => !gone && setSkies(s));
       const lost = async () => {
         if (!gone) setNote(L.noMap);
+        onSettled();
         const gl = await again(mapmaker, Infinity);
         if (!gone) setNote('');
         return gl;
       };
-      const [gl, weather] = await Promise.all([again(mapmaker).catch(lost), skies]);
+      const [gl, weather] = await Promise.all([
+        again(mapmaker).catch(lost),
+        loadSkies(eclipse.date).catch(() => null),
+      ]);
       if (gone) return;
       const { Map, AttributionControl } = (lib.current = gl);
       const line = centreLine(eclipse);
       const ring = eclipse.kind === 'ring';
-      const home = homeOf(atlas);
-      const best = weather ? goodTowns(eclipse, atlas, weather, home).map((g) => g.place) : [];
+      const home = homeOf(few);
+      const best = weather ? goodTowns(eclipse, few, weather, home).map((g) => g.place) : [];
       const first = new Set(best);
-      world.current = opening(eclipse, line, home, atlas.places, best);
+      world.current = opening(eclipse, line, home, few.places, best);
       const m =
         (made =
         map.current =
@@ -301,7 +324,7 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
               { layers: ['pinned', 'towns'] },
             )[0]
           : undefined;
-        if (label) return act.current.onTown(atlas.places[label.properties.id]);
+        if (label) return act.current.onTown(known.current!.at(label.properties.id)!);
         point(e.lngLat);
       });
       m.on('mousemove', (e: MapMouseEvent) => {
@@ -328,36 +351,39 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
         };
         // Towns in the dark with their minutes. For the cities around, the bitten Sun says it: a percentage reads as a chance.
         const plain = L.light(ring).replace(/^./u, (c) => c.toLowerCase());
-        const features = atlas.places.flatMap((p) => {
-          const big = p.people > 250000;
-          if (!close(p.lat, p.lon, big ? 14 : 0)) return [];
-          const inside = pathMargin(eclipse, p.lat, p.lon) > 0;
-          if (!inside && !big) return [];
-          const l = localEclipse(eclipse, p.lat, p.lon);
-          if (!inside && l.cover < 0.2) return [];
-          return [
-            {
-              type: 'Feature' as const,
-              properties: {
-                id: p.id,
-                name: p.called,
-                gets: l.dark ? `\n${lasting(l.dark, eclipse)}` : l.cover > 0.9 ? `\n${plain}` : '',
-                dark: l.dark > 0,
-                // All of it gone is for the path alone: a crescent has to stay in sight.
-                sun: `sun${l.dark ? STEPS : Math.min(STEPS - 2, Math.round(l.cover * STEPS))}`,
-                turn: l.dark ? 0 : -Math.atan2(l.sky.y, l.sky.x) / RAD,
-                // Where names would run into each other: the suggested ones, then the longest dark, then big towns.
-                order: l.dark
-                  ? (first.has(p) ? -20 : 0) - l.dark / 60 - Math.log10(p.people + 1)
-                  : 4 - Math.log10(p.people + 1),
+        print.current = ({ places }) => {
+          const features = places.flatMap((p) => {
+            const big = p.people > 250000;
+            if (!close(p.lat, p.lon, big ? 14 : 0)) return [];
+            const inside = pathMargin(eclipse, p.lat, p.lon) > 0;
+            if (!inside && !big) return [];
+            const l = localEclipse(eclipse, p.lat, p.lon);
+            if (!inside && l.cover < 0.2) return [];
+            return [
+              {
+                type: 'Feature' as const,
+                properties: {
+                  id: p.id,
+                  name: p.called,
+                  gets: l.dark ? `\n${lasting(l.dark, eclipse)}` : l.cover > 0.9 ? `\n${plain}` : '',
+                  dark: l.dark > 0,
+                  // All of it gone is for the path alone: a crescent has to stay in sight.
+                  sun: `sun${l.dark ? STEPS : Math.min(STEPS - 2, Math.round(l.cover * STEPS))}`,
+                  turn: l.dark ? 0 : -Math.atan2(l.sky.y, l.sky.x) / RAD,
+                  // Where names would run into each other: the suggested ones, then the longest dark, then big towns.
+                  order: l.dark
+                    ? (first.has(p) ? -20 : 0) - l.dark / 60 - Math.log10(p.people + 1)
+                    : 4 - Math.log10(p.people + 1),
+                },
+                geometry: { type: 'Point' as const, coordinates: [p.lon, p.lat] },
               },
-              geometry: { type: 'Point' as const, coordinates: [p.lon, p.lat] },
-            },
-          ];
-        });
-        (m.getSource('towns') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
+            ];
+          });
+          (m.getSource('towns') as GeoJSONSource).setData({ type: 'FeatureCollection', features });
+        };
         box.current?.setAttribute('data-ready', '');
         setReady(true);
+        m.once('idle', onSettled);
         if (!at && !town) m.once('idle', () => sweep(m, eclipse, line));
       });
     })().catch(() => setNote(L.noMap));
@@ -367,7 +393,10 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
       map.current = null;
       setReady(false);
     };
-  }, [eclipse, atlas]);
+  }, [eclipse, some]);
+  useEffect(() => {
+    if (ready && atlas) print.current?.(atlas);
+  }, [ready, atlas]);
 
   const out = () => map.current?.fitBounds(world.current!, { padding: room(), maxZoom: 6.5 });
   // The map goes where the visitor goes: into a town, out to the whole path again, or to the last spot.
@@ -467,13 +496,14 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
   useEffect(() => {
     const words = query.trim();
     if (words.length < 2) return setHits(null);
-    const known = atlas ? towns(atlas, eclipse, words) : [];
+    const known = whole ? towns(whole, eclipse, words) : [];
     setHits(best(known, words));
+    setNote(whole ? '' : L.looking);
     if (words.length < 3) return;
     const stop = new AbortController();
     const wait = setTimeout(async () => {
-      count('search');
-      const kind = atlas ? await kinds(words, atlas, eclipse, skies) : [];
+      if (whole) count('search');
+      const kind = whole ? await kinds(words, whole, eclipse, skies) : [];
       if (stop.signal.aborted) return;
       if (kind.length) return setHits(kind);
       const c = map.current?.getCenter();
@@ -487,10 +517,10 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
           );
           const all = [...known, ...more];
           // Better the city around it than nothing.
-          const city = all.length ? null : atlas?.within(words);
+          const city = all.length ? null : whole?.within(words);
           if (city) all.push(ofTown(eclipse, city));
           setHits(best(all, words));
-          setNote(all.length ? '' : L.nothing);
+          setNote(all.length ? '' : whole ? L.nothing : L.looking);
         },
         () => !stop.signal.aborted && !known.length && setNote(L.silent),
       );
@@ -499,7 +529,7 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
       clearTimeout(wait);
       stop.abort();
     };
-  }, [query, eclipse, atlas]);
+  }, [query, eclipse, whole]);
 
   const word = L.word(eclipse.kind === 'ring');
   const asks = mapped(eclipse) ? L.hotel : L.town;
@@ -535,6 +565,8 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
   return (
     <main class="where" inert={away}>
       <div class="map" ref={box} />
+      {/* On its way, on a slow line. */}
+      {!ready && note !== L.noMap && <i class={`dark-sun ${eclipse.kind} soon`} />}
       <div class="ask" onKeyDown={(e) => e.key === 'Escape' && query && clear()}>
         <header>
           {(town || near) && (
@@ -574,6 +606,7 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
             autocomplete="off"
             spellcheck={false}
             value={query}
+            onFocus={onSettled}
             onInput={(e) => {
               setNote('');
               setQuery(e.currentTarget.value);

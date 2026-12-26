@@ -48,7 +48,7 @@ export function wayOut(
     .filter((p) => (p.country === home || !AWAY.has(p.country)) && pathMargin(eclipse, p.lat, p.lon) > 0)
     .map((p) => see(eclipse, p, skies, from))
     .filter((g) => g.dark >= least);
-  const suggested = (skies?.picks ?? []).map(([id]) => see(eclipse, atlas.places[id], skies, from));
+  const suggested = (skies?.picks ?? []).map(([id]) => see(eclipse, atlas.at(id)!, skies, from));
   const known = new Set(suggested.map((g) => g.place.id));
   const value = (g: Good) =>
     (worth(g) * (easy(g.place.country, home) ? 1.4 : 1) * (known.has(g.place.id) ? 1.3 : 1)) / (g.far + 60);
@@ -71,7 +71,7 @@ export function goodTowns(
 ): Good[] {
   const from = atlas.nearest(home.lat, home.lon).place.country;
   const all = skies.picks.map(([id, score, rooms = 0]) => {
-    const g = see(eclipse, atlas.places[id], skies, home);
+    const g = see(eclipse, atlas.at(id)!, skies, home);
     // Where many people stay there is a bed left, and a reason to go.
     const good = score * (0.4 + 0.2 * Math.log10(rooms + 1));
     return { g, good, value: (good * (easy(g.place.country, from) ? 1.3 : 1)) / (1 + g.far / 3000) };

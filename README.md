@@ -51,6 +51,7 @@ node data/elements.ts                      # Besselian elements of every eclipse
 node data/hours.ts                         # which hours of weather each path needs
 uv run data/clouds.py 2027-08-02 9,10,11   # clear days, 2006 to 2025, one eclipse at a time
 node data/bake.ts                          # towns, paths, suggestions
+node data/few.ts                           # the 1,500 of those towns the opening starts with
 ```
 
 Put `cities15000.txt` and `cities500.txt` from GeoNames in `data/raw` first; each script says at the top what else it needs. A day counts as clear when cloud cover at the hour of the eclipse was 30% or less.

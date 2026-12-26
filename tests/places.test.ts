@@ -25,5 +25,12 @@ it('starts from the clock of the device', () => {
   expect(atlas.fromZone('Europe/Zurich').name).toBe('Zurich');
   expect(atlas.fromZone('America/New_York').name).toBe('New York');
   expect(atlas.fromZone('Australia/Sydney').name).toBe('Sydney');
-  expect(atlas.fromZone('UTC')).toBeTruthy();
+  // By the old names Chrome has for them.
+  expect(atlas.fromZone('Asia/Calcutta').country).toBe('IN');
+  expect(atlas.fromZone('Asia/Saigon').country).toBe('VN');
+  expect(atlas.fromZone('Europe/Kiev').country).toBe('UA');
+  // Too small for a town of ours: one with the same clock.
+  expect(atlas.fromZone('Europe/Monaco').zone).toMatch(/^Europe/);
+  expect(atlas.fromZone('Pacific/Tahiti').name).toBe('Honolulu');
+  expect(atlas.fromZone('UTC').name).toBe('Lyon');
 });
