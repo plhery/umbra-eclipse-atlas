@@ -63,6 +63,8 @@ type Row = {
   land?: string;
   /** What it is called and where it is in the languages that say it otherwise: {"es":["Tánger","Rue de Fès 3, Tánger"]}. */
   said?: string | null;
+  /** Hotel, beach or camp site. Older files don't tell. */
+  kind?: string | null;
 };
 type Said = Record<string, [name: string, more: string]>;
 const said = (r: Row): Said => (r.said ? JSON.parse(r.said) : {});
@@ -79,6 +81,17 @@ const KINDS = new Set(
     ' ',
   ),
 );
+/** What people type for a kind of place, whatever its name says: "plage tarifa" is Playa Chica. */
+const KIND = new Map(
+  Object.entries({
+    hotel: 'hotel hotels hoteles hoteis albergo alberghi فندق فنادق',
+    beach: 'beach beaches playa playas plage plages praia praias strand strande spiaggia spiagge شاطي شواطي',
+    camp: 'camping campings campsite campground campeggio campeggi campingplatz zeltplatz مخيم',
+  }).flatMap(([kind, all]) => all.split(' ').map((w) => [w, kind] as const)),
+);
+/** The word in the search file that stands for all of them. */
+export const markOf = (kind: string) => `zz${kind}`;
+const kindOf = (word: string) => KIND.get(bareOf(word));
 /** An Arabic street, called after the hotel on it more often than not. */
 const STREET = /^(شارع|طريق|زقاق) /;
 /** An Arabic word without its article. */
@@ -104,15 +117,20 @@ export class Names {
     this.words = db.prepare('SELECT w, n FROM known WHERE w >= ? AND w < ? AND length(w) BETWEEN ? AND ?');
   }
 
-  /** All words must be there, one of them at least in the name; the last one may still be being typed. */
+  /** All words must be there, one of them at least in the name or saying what it is; the last one may still be being typed. */
   private rows(words: string[]) {
     if (!words.length) return [];
+    const marks: string[] = [];
     const each = words.map((w, i) => {
       const end = i === words.length - 1 && w.length > 1 ? '*' : '';
       // With the article or without it.
-      return bareOf(w) === w ? `"${w}"${end}` : `("${w}"${end} OR "${bareOf(w)}"${end})`;
+      const all = [...new Set([w, bareOf(w)])].map((s) => `"${s}"${end}`);
+      const kind = kindOf(w);
+      if (kind) marks.push(markOf(kind));
+      return `(${[...all, ...(kind ? [markOf(kind)] : [])].join(' OR ')})`;
     });
-    return this.match.all(`(name : (${each.join(' OR ')})) AND ${each.join(' AND ')}`) as unknown as Row[];
+    const named = [`name : (${each.join(' OR ')})`, ...marks].join(' OR ');
+    return this.match.all(`(${named}) AND ${each.join(' AND ')}`) as unknown as Row[];
   }
   /** The known word most like one nobody ever wrote. */
   private mend(word: string, last: boolean) {
@@ -191,13 +209,15 @@ export class Names {
 
   private look(words: string[], near: { lat: number; lon: number }) {
     const town = this.town(words);
+    const kinds = words.map(kindOf);
     const rated = (some: string[]) =>
-      this.rows(some).map((r) => ({
-        ...r,
-        score:
-          this.score(r, some.join(' '), near) +
-          (town ? 0.8 * Math.exp(-far(town.lat, town.lon, r.lat, r.lon) / 12) : 0),
-      }));
+      this.rows(some).map((r) => {
+        // A hotel in Tarifa comes before a Hotel Tarifa elsewhere, and before a street called after a hotel.
+        const right = !!r.kind && kinds.includes(r.kind);
+        const there = town ? Math.exp(-far(town.lat, town.lon, r.lat, r.lon) / 12) : 0;
+        const score = this.score(r, some.join(' '), near) + (right ? 0.5 + 1.8 * there : 0.8 * there);
+        return { ...r, score };
+      });
     const all = rated(words);
     // A number may be that of a house: find the street, then the door.
     for (const number of words.filter((w) => NUMBER.test(w))) {

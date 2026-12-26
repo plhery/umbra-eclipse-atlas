@@ -2,11 +2,11 @@
 // The dumps are OpenStreetMap names prepared for Photon (JSON, one place a line), one file per region:
 // https://download1.graphhopper.com/public/ → photon-dump-<region>-1.0-latest.jsonl.zst
 // Reads them once from front to back and keeps what lies within WIDE kilometres of the path.
-import { createReadStream, rmSync } from 'node:fs';
+import { createReadStream, readFileSync, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { createZstdDecompress } from 'node:zlib';
-import { bareOf, plain } from '../server/names.ts';
+import { bareOf, markOf, plain } from '../server/names.ts';
 import { ECLIPSES, pathMargin } from '../src/eclipse.ts';
 
 const WIDE = 100;
@@ -57,6 +57,19 @@ const only = (name: string, others: RegExp) => {
     .replace(/^[\s\-–/|,،()]+|[\s\-–/|,،(]+$/g, '');
   return some.replace(/[^\p{L}]/gu, '').length > 2 ? some : name;
 };
+/** What the site itself calls a town: whoever reads "طريفة" there types it here too, where the map says "طريف". */
+const told = new Map<string, string>();
+{
+  const read = (file: string) =>
+    JSON.parse(readFileSync(new URL(`../src/data/${file}`, import.meta.url), 'utf8'));
+  const { names, countries } = read('places.json') as { names: string; countries: string };
+  const towns = names.split('\n').map((n) => n.split('|')[0]);
+  for (const l of OTHERS)
+    for (const [i, name] of Object.entries<string>(read(`said/${l}.json`).towns)) {
+      const town = `${plain(towns[+i])} ${countries.slice(+i * 2, +i * 2 + 2)}`;
+      told.set(town, `${told.get(town) ?? ''} ${name.replace('|', ' ')}`);
+    }
+}
 /** The name to show: in that language, or else the one on the spot, or else in letters its readers know. */
 function shown(of: Words, key: string, lang: string): string {
   const own = one(of[key]);
@@ -92,6 +105,18 @@ const LIKED: Record<string, number> = {
   'railway station': 0.06,
   'leisure marina': 0.06,
 };
+const KINDS: Record<string, string> = {
+  'tourism hotel': 'hotel',
+  'tourism motel': 'hotel',
+  'tourism resort': 'hotel',
+  'tourism hostel': 'hotel',
+  'tourism guest_house': 'hotel',
+  'leisure resort': 'hotel',
+  'natural beach': 'beach',
+  'leisure beach_resort': 'beach',
+  'tourism camp_site': 'camp',
+  'tourism caravan_site': 'camp',
+};
 const TOWNISH = new Set(['city', 'district', 'county', 'state', 'country']);
 const NEVER = new Set(['route', 'power', 'telecom', 'emergency']);
 
@@ -100,10 +125,10 @@ const db = new DatabaseSync(out, { defensive: false });
 db.exec(`
   PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA cache_size = -200000; PRAGMA page_size = 4096;
   CREATE TABLE raw (id INTEGER PRIMARY KEY, osm TEXT, name TEXT, more TEXT, lat REAL, lon REAL, box TEXT,
-    weight REAL, says TEXT, around TEXT, land TEXT, said TEXT);
+    weight REAL, says TEXT, around TEXT, land TEXT, said TEXT, kind TEXT);
   CREATE TABLE door (street INTEGER, number TEXT, lat REAL, lon REAL, osm TEXT);
 `);
-const put = db.prepare('INSERT INTO raw VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+const put = db.prepare('INSERT INTO raw VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 const hang = db.prepare('INSERT INTO door VALUES (?, ?, ?, ?, ?)');
 const streets = new Map<string, number>();
 const count: Record<string, number> = {};
@@ -121,10 +146,12 @@ function keep(p: Raw) {
       a[k],
       ...SPOKEN.map((l) => a[`${k}:${l}`]),
     ]);
+    for (const city of new Set([flat(a.city), flat(a['city:en'])]))
+      said.push(told.get(`${plain(city)} ${p.country_code.toUpperCase()}`));
     return once([...said.map(flat), p.housenumber, p.postcode, home].join(' '), name);
   };
   type In = (lang: string) => string;
-  const add = (named: In, says: string, where: In, weight: number, box = false) => {
+  const add = (named: In, says: string, where: In, weight: number, box = false, kind = '') => {
     const as = (l: string) => {
       const [name, more] = [named(l), [where(l), town(l)]];
       const all = more.filter((m, i) => m && m !== name && more.indexOf(m) === i);
@@ -135,7 +162,8 @@ function keep(p: Raw) {
     const b = box && p.bbox ? JSON.stringify(p.bbox.map((v) => Math.round(v * 1e4) / 1e4)) : null;
     const others = said.length ? JSON.stringify(Object.fromEntries(said)) : null;
     const country = p.country_code.toUpperCase();
-    put.run(++id, osm, name, more, ...spot, b, weight, says, around(says), country, others);
+    const all = kind ? `${around(says)} ${markOf(kind)}` : around(says);
+    put.run(++id, osm, name, more, ...spot, b, weight, says, all, country, others, kind || null);
     count[p.country_code] = (count[p.country_code] ?? 0) + 1;
     return id;
   };
@@ -156,11 +184,19 @@ function keep(p: Raw) {
         ),
       );
   } else if (p.name && (p.name.name || p.name['name:en'])) {
-    const liked = LIKED[`${p.osm_key} ${p.osm_value}`] ?? 0;
+    const what = `${p.osm_key} ${p.osm_value}`;
+    const liked = LIKED[what] ?? 0;
     const where = (l: string) => street(l) && [street(l), p.housenumber].filter(Boolean).join(' ');
     const wide = TOWNISH.has(p.address_type);
     const names = once(Object.values(p.name).map(flat).join(' '));
-    add((l) => shown(p.name!, 'name', l), names, where, p.importance + liked + (wide ? 0.1 : 0), wide);
+    add(
+      (l) => shown(p.name!, 'name', l),
+      names,
+      where,
+      p.importance + liked + (wide ? 0.1 : 0),
+      wide,
+      KINDS[what],
+    );
   }
   if (!p.housenumber || !a.street) return;
   const key = inTown(flat(a.street));
@@ -202,11 +238,11 @@ streets.clear();
 db.exec(`
   COMMIT;
   CREATE TABLE place (id INTEGER PRIMARY KEY, osm TEXT, name TEXT, more TEXT, lat REAL, lon REAL, box TEXT, weight REAL,
-    land TEXT, said TEXT);
+    land TEXT, said TEXT, kind TEXT);
   CREATE TABLE turn (old INTEGER PRIMARY KEY, id INTEGER);
   BEGIN;
   INSERT INTO turn SELECT id, row_number() OVER (ORDER BY weight DESC, id) FROM raw;
-  INSERT INTO place SELECT t.id, r.osm, r.name, r.more, r.lat, r.lon, r.box, round(r.weight, 4), r.land, r.said
+  INSERT INTO place SELECT t.id, r.osm, r.name, r.more, r.lat, r.lon, r.box, round(r.weight, 4), r.land, r.said, r.kind
     FROM raw r JOIN turn t ON t.old = r.id ORDER BY t.id;
   CREATE TABLE house (street INTEGER, number TEXT, lat REAL, lon REAL, osm TEXT, PRIMARY KEY (street, number)) WITHOUT ROWID;
   INSERT OR IGNORE INTO house SELECT t.id, d.number, d.lat, d.lon, d.osm FROM door d JOIN turn t ON t.old = d.street
@@ -216,7 +252,8 @@ db.exec(`
   INSERT INTO word (word) VALUES ('optimize');
   CREATE VIRTUAL TABLE temp.vocab USING fts5vocab(main, word, row);
   CREATE TABLE known (w TEXT PRIMARY KEY, n INTEGER) WITHOUT ROWID;
-  INSERT INTO known SELECT term, doc FROM vocab WHERE length(term) > 3 AND term NOT GLOB '*[0-9]*' ORDER BY term;
+  INSERT INTO known SELECT term, doc FROM vocab WHERE length(term) > 3 AND term NOT GLOB '*[0-9]*'
+    AND term NOT IN (${[...new Set(Object.values(KINDS))].map((k) => `'${markOf(k)}'`).join()}) ORDER BY term;
   DROP TABLE raw; DROP TABLE door; DROP TABLE turn;
   COMMIT;
   VACUUM;
