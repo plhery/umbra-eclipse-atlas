@@ -111,7 +111,7 @@ ERA5, Copernicus Climate Change Service, 2006 to 2025, read from [Google's copy]
 
 [GeoNames](https://www.geonames.org/export), CC BY 4.0, "commercial usage is allowed", credit with a link.
 
-What they are called in Spanish, Portuguese, French and Arabic comes from [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (CC0, no credit asked) and GeoNames' alternate names (`data/labels.ts`, `data/said.ts`). Where a reader of the language knew better, the name is ours: `data/rather.json`. The search gives a place the name OpenStreetMap has in the reader's language, else the one written there.
+What they are called in the other languages of the site comes from [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (CC0, no credit asked) and GeoNames' alternate names (`data/labels.ts`, `data/said.ts`). Where a reader of the language knew better, the name is ours: `data/rather.json`. The search gives a place the name OpenStreetMap has in the reader's language, else the one written there. It knows hotels, beaches and camp sites by any word for them: "plage tarifa" finds Playa Chica.
 
 ### OpenStreetMap by way of Overpass
 

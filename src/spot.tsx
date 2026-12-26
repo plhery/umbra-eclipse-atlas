@@ -139,7 +139,7 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
     const url = location.href;
     const place = [...new Set([name, ...town, country(told!.town.country)])].map(apart).join(L.comma);
     // Read somewhere else, by somebody who has never seen this page.
-    const line = told!.line.replace(/\d\d:\d\d/, L.local);
+    const line = told!.line.replace(/\d\d:\d\d( Uhr)?/, (time) => L.local(time));
     const text = `${rtl ? '\u200f' : ''}${place}${L.comma}${shortDay(eclipse.date)}. ${told!.big} ${line} ${L.bring(always(told!.day.local))}`;
     if (navigator.share && matchMedia('(pointer: coarse)').matches)
       try {

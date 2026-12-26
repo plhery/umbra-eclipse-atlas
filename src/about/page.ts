@@ -1,11 +1,13 @@
 import { LANGS, type Code } from '../lang/list.ts';
 import { ar } from './ar.ts';
+import { de } from './de.ts';
 import { en, type About } from './en.ts';
 import { es } from './es.ts';
 import { fr } from './fr.ts';
+import { it } from './it.ts';
 import { pt } from './pt.ts';
 
-export const ABOUT: Record<Code, About> = { en, es, pt, fr, ar };
+export const ABOUT: Record<Code, About> = { en, es, pt, fr, de, it, ar };
 
 const BY = 'https://creativecommons.org/licenses/by/4.0/';
 const ODBL = 'https://opendatacommons.org/licenses/odbl/1-0/';

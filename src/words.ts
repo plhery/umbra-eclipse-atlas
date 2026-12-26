@@ -32,23 +32,25 @@ const dates = once(() => {
     new Intl.DateTimeFormat(locale, { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' });
   return { long: as('long'), short: as('short') };
 });
-/** French counts the first of a month: "1er juin". */
-const first = (date: string) => (code === 'fr' ? date.replace(/^1 /, '1er ') : date);
-/** "2 August 2027". "2 de agosto de 2027" would take two lines of a phone's list: there it is the short one. */
+/** Some count the first of a month: "1er juin", "1º giugno". */
+const FIRST: Record<string, string> = { fr: '1er ', it: '1º ' };
+const first = (date: string) => date.replace(/^1 /, FIRST[code] ?? '1 ');
+const full = (date: string) => first(dates().long.format(Date.parse(date)));
+/** "2 August 2027". What would take two lines of a phone's list is short there: "2 ago 2027", "25. Nov. 2030". */
 export const day = (date: string): string => {
-  const long = first(dates().long.format(Date.parse(date)));
-  return / de /.test(long) ? shortDay(date) : long;
+  const long = full(date);
+  return / de |^.{17}/.test(long) ? shortDay(date) : long;
 };
 /** The same for a small space: "2 Aug 2027". */
 export const shortDay = (date: string): string =>
   code === 'en'
-    ? day(date).replace(/( \p{L}{3})\p{L}* /u, '$1 ')
+    ? full(date).replace(/( \p{L}{3})\p{L}* /u, '$1 ')
     : first(dates().short.format(Date.parse(date)))
         .replace(/ de /g, ' ')
-        .replace(/\.(?= \d)/, code === 'fr' ? '.' : '');
+        .replace(/\.(?= \d)/, code === 'fr' || code === 'de' ? '.' : '');
 
 /** What stands before the name of a place one is only near to. A link may come from another language. */
-const NEAR = /^(Near|Cerca de|Perto d[eoa]|Près de|قرب) |^Près d’/;
+const NEAR = /^(Near|Cerca de|Perto d[eoa]|Près de|Nähe|In zona|قرب) |^Près d’/;
 const close = (name: string) =>
   name
     .replace(NEAR, '')

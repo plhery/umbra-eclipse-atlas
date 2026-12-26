@@ -316,7 +316,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
           return lat > s - by && lat < n + by && off < e - w + 2 * by;
         };
         // Towns in the dark with their minutes. For the cities around, the bitten Sun says it: a percentage reads as a chance.
-        const plain = L.light(ring).toLowerCase();
+        const plain = L.light(ring).replace(/^./u, (c) => c.toLowerCase());
         const features = atlas.places.flatMap((p) => {
           const big = p.people > 250000;
           if (!close(p.lat, p.lon, big ? 14 : 0)) return [];

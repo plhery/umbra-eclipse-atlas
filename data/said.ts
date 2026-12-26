@@ -59,14 +59,23 @@ const plain = (name: string) =>
     .replace(/\s*(\(.*|[,،] .*)$/u, '')
     .replace(/[\u064b-\u0652]/g, '')
     .trim();
+/** "L’Avana", "Sana’a", as in the texts around them. */
+const curly = (name: string) => name.replace(/(?<=\p{L})'(?=\p{L})/gu, '’');
 /** As scholars write them, not as people do: "Al-Minyā", "Ṭaḥṭā". */
 const LEARNED = /[āēīōūǣǭŷġḍḏẓẕḥḫḳṇṛṣṭṯʿʾ]/i;
+/** What is written there for its district or its office: "Distretto di Çankaya", "Kreisfreie Stadt Osnabrück". */
+const OFFICE =
+  /^(Distretto|Sottodistretto|Contea|Reggenza|Prefettura|Dipartimento|Municipio|Delegazione|Mukim|Kreisfreie Stadt|Partido|Gemeinde|Kreis|Landkreis|Distrikt?|Subdistrikt|Kota) /;
+/** Italian papers write towns there as English ones do: not "Čeljabinsk", nor "Sciasciamanna". */
+const foreign = (land: string, name: string) =>
+  (/^(RU|UA|BY|KZ|KG|TJ|BG|XK)$/.test(land) && /[čšžćŭğ"'’]/i.test(name)) ||
+  (land === 'ET' && !/^(Macallè|Adua|Axum|Gondar)$/.test(name));
 /** "Ciudad de Madrid": Madrid. "bourg de Hede": Hede. What is only the district around it is not its name. */
 const bare = (label: string, name: string) => {
   const own = label
     .replace(/^Ville d(e |['’])/, '')
     .replace(/^(محافظة|ولاية|بلدية|مقاطعة|منطقة|قرية|حي) /u, '');
-  if (LEARNED.test(own)) return name;
+  if (LEARNED.test(own) || OFFICE.test(own)) return name;
   if (/^\p{Ll}/u.test(own)) {
     const rest = own.replace(/^.*? (?=\p{Lu})|^.*?['’](?=\p{Lu})/u, '');
     const said = /^villa /.test(own) ? own.replace('v', 'V') : rest;
@@ -91,7 +100,7 @@ for (const [id, item, known, lang, name] of rows(new URL('raw/labels.tsv', here)
 /** Not the town but its province or its municipality. */
 const WIDER = /^(ولاية|محافظة|مدينة|شعبية|بلدية|municipio|município|provincia|província|province|commune) /iu;
 const alternates = rows(new URL('raw/alternate.tsv', here));
-for (const lang of ['es', 'pt', 'fr', 'ar']) {
+for (const lang of ['es', 'pt', 'fr', 'de', 'it', 'ar']) {
   const fits = (name?: string) => !!name && (lang === 'ar' ? LETTERS.ar : LETTERS.other).test(name);
   const called = new Map<number, [name: string, rank: number][]>();
   for (const [, id, by, name, preferred, short, slang, old, , until] of alternates) {
@@ -114,21 +123,22 @@ for (const lang of ['es', 'pt', 'fr', 'ar']) {
     // GeoNames also lists names from old books: without its mark, they only help to find the town.
     const listed = some.find(([, rank]) => lang === 'ar' || rank >= 4 || !items.length)?.[0];
     const land = p.countries.slice(i * 2, i * 2 + 2);
-    const usual = bare(label ?? listed ?? names[i], names[i]);
+    const told = label && lang === 'it' && foreign(land, label) ? names[i] : (label ?? listed ?? names[i]);
+    const usual = bare(told, names[i]);
     const name = RATHER[lang]?.[`${names[i]}, ${land}`] ?? RATHER[lang]?.[names[i]] ?? usual;
     const known = new Set([fold(names[i]), fold(name)]);
     // The search still knows the ones we did not take.
     const others = [usual, ...some.map(([n]) => n)]
       .filter((n) => !known.has(fold(n)) && known.add(fold(n)))
       .slice(0, 3);
-    if (name !== names[i] || others.length) towns[i] = [name, ...others].join('|');
+    if (name !== names[i] || others.length) towns[i] = curly([name, ...others].join('|'));
   }
   // ---- places to stand
   const stands: Said['stands'] = {};
   for (const file of process.argv.slice(2))
     for (const [name, said] of rows(file)) {
       const own = (JSON.parse(said) as Record<string, [string, string]>)[lang]?.[0];
-      if (own && own !== name && fits(own)) stands[name] = own;
+      if (own && own !== name && fits(own)) stands[name] = curly(own);
     }
   for (const file of ['2027-02-06', '2027-08-02'])
     for (const [, name] of Object.values(
@@ -139,7 +149,7 @@ for (const lang of ['es', 'pt', 'fr', 'ar']) {
     ).flat()) {
       const own = RATHER[lang]?.[name];
       if (own === name) delete stands[name];
-      else if (own) stands[name] = own;
+      else if (own) stands[name] = curly(own);
     }
   writeFileSync(new URL(`${lang}.json`, out), JSON.stringify({ towns, stands } satisfies Said));
   console.log(lang, Object.keys(towns).length, 'towns', Object.keys(stands).length, 'stands');

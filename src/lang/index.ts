@@ -24,6 +24,8 @@ const PACKS: Record<Exclude<Code, 'en'>, () => Promise<Lang>> = {
   },
   pt: async () => (await import('./pt')).pt,
   fr: async () => (await import('./fr')).fr,
+  de: async () => (await import('./de')).de,
+  it: async () => (await import('./it')).it,
   // Its letters are not in our own font.
   ar: async () => (await Promise.all([import('./ar'), import('./arabic.css')]))[0].ar,
 };

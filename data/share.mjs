@@ -1,4 +1,5 @@
-// The picture people see under a shared link, one for each language, and the icon on a phone: node data/share.mjs, with the site running.
+// The picture people see under a shared link, one for each language, and the icon on a phone:
+// node data/share.mjs [only these languages: de it], with the site running.
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import sharp from 'sharp';
@@ -11,7 +12,9 @@ const out = (name) => new URL(`../public/${name}`, import.meta.url).pathname;
 const browser = await chromium.launch({ channel: 'chrome' });
 // Wider than the picture, so that the Sun stands right of the words, or left of them in Arabic.
 const page = await browser.newPage({ viewport: { width: 1740, height: 1300 }, reducedMotion: 'reduce' });
+const only = process.argv.slice(2);
 for (const { code, path, tag } of LANGS) {
+  if (only.length && !only.includes(code)) continue;
   const { ask } = (await import(`../src/lang/${code}.ts`))[code];
   await page.goto('about:blank');
   await page.goto(`${SITE}/${path}${path ? '' : '?lang=en'}${SPOT}`);

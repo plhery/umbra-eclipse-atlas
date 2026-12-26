@@ -36,7 +36,7 @@ Outside Spain there is no photo we may show, so the ground is drawn from the sam
 - `src/view.ts`, `src/floor.ts`, `src/scene.ts`: draw the view and the ground.
 - `src/where.tsx`, `src/spot.tsx`: the two screens. `about.html`: sources and privacy.
 - `src/mapped.ts`: the eclipses we have a map of.
-- `src/lang/`, `src/about/`: every word on the site, one file per language, each at its own address (`/es/`, `/pt-br/`, `/fr/`, `/ar/`). A new language is a line in `src/lang/list.ts`, a file in each folder, its names (`data/said.ts`) and its share picture (`data/share.mjs`). Have somebody who grew up with it read it, the sentences about glasses twice.
+- `src/lang/`, `src/about/`: every word on the site, one file per language, each at its own address (`/es/`, `/pt-br/`, `/fr/`, `/de/`, `/it/`, `/ar/`). A new language is a line in `src/lang/list.ts`, a file in each folder, its names (`data/said.ts`) and its share picture (`data/share.mjs`). Have somebody who grew up with it read it, the sentences about glasses twice.
 - `src/count.ts`: counts visits, six taps and busy moments on the public address, never a place.
 
 ## Data

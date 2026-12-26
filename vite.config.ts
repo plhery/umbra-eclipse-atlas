@@ -3,9 +3,11 @@ import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { about, ABOUT } from './src/about/page.ts';
 import { ar } from './src/lang/ar.ts';
+import { de } from './src/lang/de.ts';
 import { en, type Lang } from './src/lang/en.ts';
 import { es } from './src/lang/es.ts';
 import { fr } from './src/lang/fr.ts';
+import { it } from './src/lang/it.ts';
 import { CHOICE, LANGS, type Code } from './src/lang/list.ts';
 import { pt } from './src/lang/pt.ts';
 
@@ -13,8 +15,16 @@ import { pt } from './src/lang/pt.ts';
 const NAME = 'Cover the Sun';
 const CODE = 'https://github.com/plhery/umbra-eclipse-atlas';
 
-const WORDS: Record<Code, Lang> = { en, es, pt, fr, ar };
-const LOCALES: Record<Code, string> = { en: 'en_GB', es: 'es_ES', pt: 'pt_BR', fr: 'fr_FR', ar: 'ar_AR' };
+const WORDS: Record<Code, Lang> = { en, es, pt, fr, de, it, ar };
+const LOCALES: Record<Code, string> = {
+  en: 'en_GB',
+  es: 'es_ES',
+  pt: 'pt_BR',
+  fr: 'fr_FR',
+  de: 'de_DE',
+  it: 'it_IT',
+  ar: 'ar_AR',
+};
 type One = (typeof LANGS)[number];
 type Page = 'index.html' | 'about.html';
 

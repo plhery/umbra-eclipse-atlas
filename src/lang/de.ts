@@ -1,0 +1,152 @@
+import type { High, Lang } from './en';
+
+const WINDS = ['Norden', 'Nordosten', 'Osten', 'Südosten', 'Süden', 'Südwesten', 'Westen', 'Nordwesten'];
+const long = (min: number, s: number) => `${min} min${s ? ` ${s} s` : ''}`;
+
+/** „SoFi“ is what everybody calls it, and the glasses are sold as „SoFi-Brille“. */
+export const de: Lang = {
+  title: '%NAME%: Wo siehst du die Sonnenfinsternis?',
+  description:
+    'Such dir ein Hotel, einen Strand oder eine Straße aus und sieh nach, ob ein Haus, ein Baum oder ein Berg dort die totale Sonnenfinsternis am 2. August 2027 verdeckt, wie lange es dunkel bleibt und wo du besser stehst.',
+  pick: 'Such dir ein Hotel, einen Strand oder eine Straße aus und sieh nach, ob dort etwas die Sonnenfinsternis verdeckt.',
+  picture: 'Eine schwarze Sonne mit hellem Rand über Bäumen und einem Haus in der Dämmerung',
+
+  ask: 'Siehst du die\u00a0SoFi?',
+  tap: 'Tipp auf deinen Platz',
+  whole: 'Ganze Karte',
+  hotel: 'Hotel, Strand, Adresse',
+  town: 'Ort',
+  clear: 'Löschen',
+  here: 'Mein Standort',
+  seats: 'Die besten Plätze',
+  free: 'Freie Sicht',
+  centre: (far) => `${far} vom Zentrum`,
+  none: 'Keine SoFi',
+  light: (ring) => (ring ? 'Kein Ring' : 'Bleibt hell'),
+  word: (ring) => (ring ? 'Ring' : 'dunkel'),
+  nothing: 'Nichts gefunden. Versuch es mit dem Ort.',
+  silent: 'Die Suche antwortet nicht. Tipp stattdessen auf die Karte.',
+  shy: 'Dein Handy verrät nicht, wo du bist. Gib den Ort ein.',
+  noMap: 'Die Karte lässt sich hier nicht öffnen. Gib einen Ort ein.',
+  which: 'Welche Sonnenfinsternis?',
+  close: 'Schließen',
+  language: 'Sprache',
+
+  looking: 'Mal sehen…',
+  map: 'Karte',
+  back: 'Zurück zur Karte',
+  ready: 'Mach dich bereit',
+  move: (far) => (far ? `Bring mich ${far} weiter` : 'Besseren Platz suchen'),
+  there: 'Bring mich hin',
+  away: (town, far) => `Bring mich nach ${town}, ${far}`,
+  share: 'Diesen Platz teilen',
+  copied: 'Kopiert',
+  local: (time) => `${time} Ortszeit`,
+  bring: (always) => `Nimm eine SoFi-\u2060Brille mit${always ? ' und lass sie die ganze Zeit auf' : ''}.`,
+  sources: 'Quellen',
+  privacy: 'Quellen und Datenschutz',
+  view: 'Was du von dort siehst, mit Blick zur Sonne',
+  time: 'Uhrzeit',
+  ground: 'Karte rund um deinen Platz. Zieh sie oder nimm die Pfeiltasten, um ihn zu verschieben.',
+  further: 'Verkleinern',
+  nearer: 'Vergrößern',
+  sunUp: 'Karte zur Sonne drehen',
+  northUp: 'Karte nach Norden drehen',
+  north: 'N',
+
+  home: ['Von zu Hause', 'Sieh nach, wo die Sonne stehen wird.', 'Street View öffnen'],
+  before: [
+    'Am Tag davor',
+    'Stell dich um ',
+    ' Uhr hierher. Scheint dir die Sonne ins Gesicht? Dann siehst du hier auch die SoFi.',
+    'Route',
+  ],
+  glasses: ['SoFi-Brille', 'Schau nie ohne zertifizierte SoFi-\u2060Brille in die Sonne.'],
+  keep: {
+    total: 'Lass sie auf, außer es ist völlig dunkel. Setz sie wieder auf, bevor das Licht zurückkommt.',
+    ring: 'Lass sie die ganze Zeit auf. Auch der Ring ist noch Sonne.',
+    none: 'Lass sie die ganze Zeit auf. Hier wird es nie völlig dunkel.',
+    edge: 'Lass sie die ganze Zeit auf. Vielleicht wird es hier nicht völlig dunkel.',
+  },
+  wear: {
+    always: 'SoFi-\u2060Brille die ganze Zeit auflassen',
+    off: 'SoFi-\u2060Brille auf, außer es ist völlig dunkel',
+    on: 'SoFi-\u2060Brille auf',
+  },
+  heights: 'Die Höhen sind aus dem All gemessen und können falsch sein.',
+
+  main: (ring, during, time) =>
+    ring
+      ? `Ab ${time} Uhr siehst du etwa ${during} lang den Ring.`
+      : `Ab ${time} Uhr ist es etwa ${during} lang dunkel.`,
+  yes: 'Hier siehst du die SoFi.',
+  clouds: 'Ja, wenn das Wetter mitspielt.',
+  roof: 'Vom Dach aus schon.',
+  until: (time) => `Bis ${time} Uhr ist der Anfang verdeckt.`,
+  tide: 'Flut: Der Strand kann schmal sein.',
+  sunny: (n) =>
+    n > 19 ? 'Fast jedes Jahr sonnig.' : n < 1 ? 'Fast nie sonnig.' : `In ${n} von 20 Jahren sonnig.`,
+  skies: ['meist sonnig', 'oft sonnig', 'oft bewölkt', 'meist bewölkt'],
+  inTheWay: {
+    tree: 'Ein Baum ist im Weg.',
+    building: 'Ein Gebäude ist im Weg.',
+    hill: 'Ein Berg ist im Weg.',
+  },
+  mayHide: {
+    tree: 'Hier könnte ein Baum im Weg sein.',
+    building: 'Hier könnte ein Gebäude im Weg sein.',
+    hill: 'Hier könnte ein Berg im Weg sein.',
+  },
+  about: (tall, far) => (tall ? `${tall} hoch, ${far} entfernt.` : `${far} entfernt.`),
+  behind: (far) => `Und dahinter ein Berg, ${far} entfernt.`,
+  untold: (far, open) =>
+    `Das Gebäude ${far ? `in ${far} Entfernung` : 'nebenan'} ${open ? 'ist vielleicht höher, als es aussieht' : 'könnte im Weg sein'}.`,
+  misses: 'Auf der Karte fehlen Gebäude um dich herum.',
+  tight: 'Zu knapp, um sicher zu sein.',
+  unsure: 'Das lässt sich hier nicht sagen.',
+  step: (far) => `Geh ${far} zur Seite.`,
+  walk: (far) => `Geh lieber ${far} weiter.`,
+  go: (far) => `${far} weiter ist es besser.`,
+  to: (name) => `Freie Sicht: ${name}.`,
+  seeAt: (name, far) => `Freie Sicht: ${name}, ${far} entfernt.`,
+  water: ['Das ist Wasser.', 'Mit einem Boot kein Problem.'],
+  tree: ['Du stehst unter einem Baum.', 'Geh ein Stück zur Seite.'],
+  low: ['Die Sonne steht hier zu tief.', 'Sie steht genau am Horizont'],
+  sits: 'Die Sonne steht genau am Horizont',
+  gets: (ring) => (ring ? 'Hier siehst du den Ring.' : 'Hier wird es dunkel.'),
+  hills: 'Häuser und Bäume kennen wir hier noch nicht.',
+  edge: 'Genau am Rand.',
+  brief: (ring) =>
+    ring
+      ? 'Den Ring siehst du hier höchstens eine Minute, vielleicht auch gar nicht.'
+      : 'Hier ist es höchstens eine Minute dunkel, vielleicht auch gar nicht.',
+  busy: 'Gerade ist viel los. Moment…',
+  offline: ['Du bist offline.', 'Plätze, die du schon geöffnet hast, gehen trotzdem.'],
+  unmapped: 'Von diesem Ort gibt es gerade keine Karte.',
+  unseen: 'Hier siehst du keine SoFi.',
+  stays: (ring) => (ring ? 'Hier gibt es keinen Ring.' : 'Hier wird es nicht dunkel.'),
+  covered: (much) => `Hier sind ${much} der Sonne bedeckt.`,
+  coveredAt: (much, time, where) => `Um ${time} Uhr sind ${much} der Sonne bedeckt. Sie steht ${where}.`,
+  other: (ring, town, far) =>
+    `In ${town}, ${far} entfernt, ${ring ? 'siehst du den Ring' : 'wird es dunkel'}.`,
+  strip: (ring, far) => `${ring ? 'Den Ring gibt es' : 'Dunkel wird es'} erst ${far} von hier.`,
+
+  near: (name) => `Nähe ${name}`,
+  where: (wind: number, high: High) => `${high && (high === 'low' ? 'tief ' : 'hoch ')}im ${WINDS[wind]}`,
+  under: 'unter 1 min',
+  lasting: long,
+  during: long,
+  units: { m: 'm', km: 'km' },
+  comma: ', ',
+  parts: {
+    patagonia: 'Patagonien',
+    alaska: 'Alaska',
+    caribbean: 'Karibik',
+    westAfrica: 'Westafrika',
+    canaries: 'Kanaren',
+    montana: 'Montana',
+    papua: 'Papua',
+    hawaii: 'Hawaii',
+    california: 'Kalifornien',
+  },
+};
