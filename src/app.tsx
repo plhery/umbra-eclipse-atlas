@@ -86,6 +86,8 @@ export function App() {
   /** Counts the times someone asked for the map itself: what they searched for is over. */
   const [calm, setCalm] = useState(0);
   const dates = useRef<HTMLDialogElement>(null);
+  /** Where whoever goes by keyboard or by ear goes on from: what was pressed to leave the map, or its title. */
+  const back = useRef<Element | string | null>(null);
   const { eclipse, at } = view;
   const here = useRef(view);
   here.current = view;
@@ -118,7 +120,21 @@ export function App() {
     setVisit((v) => v + 1);
   }, [town]);
 
+  useEffect(() => {
+    if (!visit) return;
+    // Once the list that led here is gone.
+    const wait = setTimeout(() => {
+      const from = typeof back.current === 'string' ? document.querySelector(back.current) : back.current;
+      const to = at ? '.spot' : '.where h1';
+      const next = !at && from?.isConnected ? from : document.querySelector(to);
+      (next as HTMLElement | null)?.focus({ preventScroll: true });
+      if (!at) back.current = null;
+    });
+    return () => clearTimeout(wait);
+  }, [visit]);
+
   const go = (to: View) => {
+    if (to.at && !at) back.current = document.activeElement?.closest('.cards button') ?? null;
     const before = kept()?.deep;
     const deep = !to.at ? 0 : !at ? 1 : before ? before + 1 : 0;
     history.pushState({ town: to.town, deep } satisfies Kept, '', hash(to));
@@ -137,6 +153,7 @@ export function App() {
     <>
       <Where
         key={eclipse.date}
+        away={!!at}
         atlas={at && !told ? null : atlas}
         eclipse={eclipse}
         at={last}
@@ -153,6 +170,7 @@ export function App() {
           atlas={atlas}
           eclipse={eclipse}
           at={at}
+          from={town}
           onBack={() => {
             setCalm((n) => n + 1);
             // The same way back as the phone's own, or else that one would lead in here again.
@@ -161,6 +179,7 @@ export function App() {
             const to = { ...view, at: null };
             history.replaceState({ town: to.town, deep: 0 } satisfies Kept, '', hash(to));
             setView(to);
+            setVisit((v) => v + 1);
           }}
           onTown={goTown}
           onSpot={goSpot}
@@ -177,7 +196,12 @@ export function App() {
           }}
         />
       )}
-      <dialog ref={dates} class="dates" onClick={(e) => e.target === dates.current && dates.current?.close()}>
+      <dialog
+        ref={dates}
+        class="dates"
+        aria-label={L.which}
+        onClick={(e) => e.target === dates.current && dates.current?.close()}
+      >
         <button class="close" aria-label={L.close} onClick={() => dates.current?.close()}>
           <Close />
         </button>
@@ -192,6 +216,7 @@ export function App() {
                   setLast(null);
                   count('eclipse', { date: e.date });
                   go({ eclipse: e, town: '', at: null });
+                  back.current = '.date';
                 }}
               >
                 <i class={e.kind} />

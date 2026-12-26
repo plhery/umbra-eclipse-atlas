@@ -1,5 +1,6 @@
 import { localEclipse, pathMargin, type Coming } from './eclipse';
 import { km } from './geo';
+import { NEAR } from './path';
 import type { Atlas, Place } from './places';
 import type { Skies } from './skies';
 
@@ -58,7 +59,8 @@ export function wayOut(
 
 /**
  * A handful of towns for someone with no place yet: the best ones, near ones with many places to sleep first,
- * not all in one spot. Shown the longest dark first: the minutes are what people read.
+ * not all in one spot. Shown the longest dark first, the minutes are what people read, but none from another
+ * continent before those around home: the map opens on these.
  */
 export function goodTowns(
   eclipse: Coming,
@@ -89,5 +91,5 @@ export function goodTowns(
       if (kept.size === most || kept.has(g) || same >= share) continue;
       if (![...kept].some((k) => km(k.place.lat, k.place.lon, lat, lon) < 40)) kept.add(g);
     }
-  return [...kept].sort((a, b) => b.dark - a.dark);
+  return [...kept].sort((a, b) => +(b.far < NEAR) - +(a.far < NEAR) || b.dark - a.dark);
 }

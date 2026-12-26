@@ -314,24 +314,27 @@ export class Stage {
         this.draw();
       }, 90);
     }
-    this.tell({
-      ...told,
-      // Nowhere to walk to: back to the map if it is hopeless, or worth a look if it is not.
-      act:
-        told.act === 'move' && this.exit === null ? (answer.sight === 'hidden' ? 'map' : 'sure') : told.act,
-      step: this.exit?.r ?? null,
-      lat,
-      lon,
-      town: this.town,
-      strayed: Math.hypot(this.x - this.from.x, this.y - this.from.y),
-      day: this.day,
-      out: this.out ?? null,
-      stand: this.stand,
-      bare: this.bare,
-      far: ground < 0.5,
-      north,
-      busy: known === 'queue' && told.act === 'wait',
-    });
+    // On its way to a spot, what it passes over is no answer.
+    const gliding = busy && !this.fingers.size;
+    if (!gliding)
+      this.tell({
+        ...told,
+        // Nowhere to walk to: back to the map if it is hopeless, or worth a look if it is not.
+        act:
+          told.act === 'move' && this.exit === null ? (answer.sight === 'hidden' ? 'map' : 'sure') : told.act,
+        step: this.exit?.r ?? null,
+        lat,
+        lon,
+        town: this.town,
+        strayed: Math.hypot(this.x - this.from.x, this.y - this.from.y),
+        day: this.day,
+        out: this.out ?? null,
+        stand: this.stand,
+        bare: this.bare,
+        far: ground < 0.5,
+        north,
+        busy: known === 'queue' && told.act === 'wait',
+      });
     this.tick(this.when);
     // Until there is something to see there, the last view stays.
     if (!roaming) drawSky(parts.sky, scene);

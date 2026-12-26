@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ECLIPSES, pathMargin } from '../src/eclipse';
 import { goodTowns, wayOut } from '../src/good';
+import { centreLine, opening } from '../src/path';
 import { Atlas } from '../src/places';
 import type { Skies } from '../src/skies';
 
@@ -68,4 +69,27 @@ it('leaves out the towns under clouds, unless there is nothing else', () => {
   const names = goodTowns(e, atlas, skies, from('Sydney', 'AU')).map((g) => g.place.country);
   expect(new Set(names)).toEqual(new Set(['AU']));
   expect(goodTowns(e, atlas, { ...skies, clear: () => 3 }, from('Sydney', 'AU')).length).toBeGreaterThan(4);
+});
+it('starts with a town that is on the map as it opens, wherever one lives', () => {
+  for (const e of ECLIPSES.slice(0, 5)) {
+    const line = centreLine(e);
+    for (const zone of Intl.supportedValuesOf('timeZone')) {
+      const home = atlas.fromZone(zone);
+      const good = goodTowns(e, atlas, sky(e.date), home).map((g) => g.place);
+      if (!good.length) continue;
+      const [[west, south], [east, north]] = opening(e, line, home, atlas.places, good);
+      const { lat, lon } = good[0];
+      const [x, y] = [[lon - 360, lon, lon + 360].find((l) => l > west - 0.01 && l < east + 0.01), lat];
+      expect([x !== undefined, y > south - 0.01, y < north + 0.01], `${e.date} from ${zone}`).toEqual([
+        true,
+        true,
+        true,
+      ]);
+    }
+  }
+  const accra = goodTowns(of('2027-02-06'), atlas, sky('2027-02-06'), from('Accra', 'GH'));
+  expect(accra[0].place.country).toMatch(/GH|CI/);
+  expect(goodTowns(of('2027-08-02'), atlas, sky('2027-08-02'), from('Lisbon', 'PT'))[0].place.name).toBe(
+    'Luxor',
+  );
 });

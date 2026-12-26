@@ -30,6 +30,8 @@ type Props = {
   atlas: Atlas;
   eclipse: Coming;
   at: At;
+  /** The town it was chosen from, if any. */
+  from: Place | null;
   onBack(): void;
   /** Off to a town where it does go dark. */
   onTown(town: Place): void;
@@ -43,7 +45,7 @@ type Props = {
 /** Always in sight next to the picture, in the words its owner asks for. */
 const photoBy = (lat: number, lon: number) =>
   inSpain(lat, lon) ? 'PNOA CC-BY 4.0 scne.es ' : WORLD ? 'Esri, Maxar ' : '';
-export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onMove }: Props) {
+export function Spot({ atlas, eclipse, at, from, onBack, onTown, onSpot, onAnswer, onMove }: Props) {
   const sky = useRef<HTMLCanvasElement>(null);
   const floor = useRef<HTMLCanvasElement>(null);
   const track = useRef<HTMLCanvasElement>(null);
@@ -170,8 +172,8 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
     (told ? called(told.strayed) : at.name && named(at.name)) ??
     (told ? (off > 0.7 ? near(told.town.called) : told.town.called) : '');
   /** A beach or a hotel says little without its town. Far out the nearest one may well be the wrong one. */
-  const town =
-    !told || name.includes(told.town.called) ? [] : [off > 8 ? country(told.town.country) : told.town.called];
+  const by = from?.called ?? (told ? (off > 8 ? country(told.town.country) : told.town.called) : '');
+  const town = !told || name.includes(by) ? [] : [by];
   const local = told?.day.local;
   // Where every spot is as good as the next there is no ground to look around on, only the Sun.
   const plain = useMemo(() => !localEclipse(eclipse, at.lat, at.lon).dark || !housesAt(at.lat, at.lon), []);
@@ -187,7 +189,25 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
   };
 
   return (
-    <main class={bare ? 'spot light' : 'spot'}>
+    <main class={bare ? 'spot light' : 'spot'} tabIndex={-1} aria-label={name}>
+      <header class="top">
+        <button class="leave" onClick={onBack}>
+          <Back />
+          {L.map}
+        </button>
+        <p>
+          <bdi>{name}</bdi>
+          <small>
+            {town.map((t) => (
+              <bdi>{t}</bdi>
+            ))}
+            {(town.length ? L.comma : '') + shortDay(eclipse.date)}
+          </small>
+        </p>
+        <button class="share" onClick={share} disabled={!told} aria-label={L.share}>
+          {sent ? L.copied : <Share />}
+        </button>
+      </header>
       <canvas ref={sky} role="img" aria-label={L.view} />
       <div class="time">
         {now && (
@@ -196,7 +216,8 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
             {now.text}
           </button>
         )}
-        <output>{when ? clock(when, zone) : ''}</output>
+        {/* The slider says it already. */}
+        <output aria-hidden="true">{when ? clock(when, zone) : ''}</output>
         <div class="rail">
           <canvas ref={track} />
           <input
@@ -230,24 +251,6 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
           {L.north}
         </button>
       </div>
-      <header class="top">
-        <button class="leave" onClick={onBack}>
-          <Back />
-          {L.map}
-        </button>
-        <p>
-          <bdi>{name}</bdi>
-          <small>
-            {town.map((t) => (
-              <bdi>{t}</bdi>
-            ))}
-            {(town.length ? L.comma : '') + shortDay(eclipse.date)}
-          </small>
-        </p>
-        <button class="share" onClick={share} disabled={!told} aria-label={L.share}>
-          {sent ? L.copied : <Share />}
-        </button>
-      </header>
       <section class="sheet" ref={sheet} aria-live="polite">
         <h1>{told && tight(told.big)}</h1>
         <p>{told && tight(told.line)}</p>
@@ -262,7 +265,11 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
           {tight(label)}
         </button>
       </section>
-      <dialog ref={sure} onClick={(e) => e.target === sure.current && sure.current?.close()}>
+      <dialog
+        ref={sure}
+        aria-label={L.ready}
+        onClick={(e) => e.target === sure.current && sure.current?.close()}
+      >
         <button class="close" aria-label={L.close} onClick={() => sure.current?.close()}>
           <Close />
         </button>

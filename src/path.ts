@@ -79,6 +79,8 @@ export function shadow(eclipse: Eclipse, when: number): [number, number][] | nul
   return [...ring, ring[0]];
 }
 
+/** As far as the map opens around home, in kilometres, where there are good places to go. */
+export const NEAR = 5000;
 /** What the map shows first: home and the good towns that are not half a world away. */
 export function opening(
   eclipse: Eclipse,
@@ -95,7 +97,7 @@ export function opening(
       [Math.max(...lons), Math.min(78, Math.max(...lats))],
     ] as [[number, number], [number, number]];
   };
-  const close = good.filter((g) => km(home.lat, home.lon, g.lat, g.lon) < 4000);
+  const close = good.filter((g) => km(home.lat, home.lon, g.lat, g.lon) < NEAR);
   if (close.length) return box([home, ...close], home);
   if (good.length)
     return box(

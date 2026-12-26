@@ -64,6 +64,19 @@ it('picks the next eclipse, and the southern one down south', () => {
   expect(eclipseFor('Australia/Sydney', now).date).toBe('2028-07-22');
   expect(eclipseFor('Europe/Zurich', Date.parse('2027-09-01T00:00:00Z')).date).toBe('2028-07-22');
 });
+it('picks the ring first where it passes over, until it is over', () => {
+  const now = Date.parse('2026-12-26T00:00:00Z');
+  for (const zone of [
+    'America/Argentina/Buenos_Aires',
+    'America/Buenos_Aires',
+    'America/Santiago',
+    'Africa/Accra',
+  ])
+    expect(eclipseFor(zone, now).date).toBe('2027-02-06');
+  for (const zone of ['America/Sao_Paulo', 'Africa/Algiers', 'America/New_York'])
+    expect(eclipseFor(zone, now).date).toBe('2027-08-02');
+  expect(eclipseFor('America/Santiago', Date.parse('2027-02-10T00:00:00Z')).date).toBe('2027-08-02');
+});
 
 it('has the shadow on a place exactly while it is dark there', () => {
   const l = localEclipse(first, 36.4256, -5.151);

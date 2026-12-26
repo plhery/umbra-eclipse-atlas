@@ -304,10 +304,18 @@ export function inShadow(eclipse: Eclipse, lat: number, lon: number, when: numbe
 
 export const isAhead = (eclipse: Eclipse, now: number) => now < dayStart(eclipse) + 86400e3 * 1.5;
 
+/** The clocks of Argentina, Chile and Uruguay, and of the coast from Abidjan to Lagos: the ring of February 2027. */
+const RING =
+  /^America\/(Argentina\/|Buenos_Aires|Catamarca|Cordoba|Jujuy|Mendoza|Rosario|Santiago|Punta_Arenas|Coyhaique|Montevideo)|^Africa\/(Abidjan|Accra|Lome|Porto-Novo|Lagos)$/;
 /** The next dark one, or the one people nearby are waiting for. */
 export function eclipseFor(timeZone: string, now: number) {
-  const ahead = ECLIPSES.filter((e) => e.kind === 'total' && isAhead(e, now));
-  if (!ahead.length) return ECLIPSES[ECLIPSES.length - 1];
+  const ahead = ECLIPSES.filter((e) => isAhead(e, now));
+  const dark = ahead.filter((e) => e.kind === 'total');
   const south = /^(Australia|Antarctica)\/|^Pacific\/(Auckland|Chatham)/.test(timeZone);
-  return (south && ahead.find((e) => /AU/.test(e.where))) || ahead[0];
+  return (
+    (south && dark.find((e) => /AU/.test(e.where))) ||
+    (RING.test(timeZone) && ahead.find((e) => e.date === '2027-02-06')) ||
+    dark[0] ||
+    ECLIPSES[ECLIPSES.length - 1]
+  );
 }

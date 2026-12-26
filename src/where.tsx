@@ -2,6 +2,7 @@ import type { GeoJSONSource, LngLatBoundsLike, Map as Atlasmap, MapMouseEvent, M
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { INK, style } from './atlas-style';
+import { best } from './best';
 import { mapmaker } from './chart';
 import { count } from './count';
 import { coverage, localEclipse, pathMargin, type Coming } from './eclipse';
@@ -48,13 +49,6 @@ const ofTown = (eclipse: Coming, town: Place) => {
 /** Towns are known here, at once and without asking anybody. */
 const towns = (atlas: Atlas, eclipse: Coming, words: string) =>
   atlas.search(words, 6).map((town) => ofTown(eclipse, town));
-/** The very town that was typed, then the ones it gets dark in, and none from the other side of the world. */
-const best = (hits: Hit[], words: string) => {
-  const some = hits.filter((h) => h.gets !== L.none);
-  const rank = (h: Hit) =>
-    2 * +(!!h.town && [h.name, h.town.name].some((n) => fold(n) === fold(words))) + +h.dark;
-  return (some.length ? some : hits).sort((a, b) => rank(b) - rank(a)).slice(0, 8);
-};
 /** Someone who types no more than "beach" wants a good one: those we checked, the longest dark under a clear sky. */
 const KIND: [RegExp, Kind][] = [
   [/^(the )?(beach(es)?|plages?|playas?|praias?|strand|spiaggia|(ال)?(شاطي|شواطي))$/, 'beach'],
@@ -142,6 +136,8 @@ function sweep(m: Atlasmap, eclipse: Coming, line: Step[]) {
 }
 
 type Props = {
+  /** Behind a spot: nothing to press or to read here meanwhile. */
+  away: boolean;
   /** Not here yet, or not wanted yet. */
   atlas: Atlas | null;
   eclipse: Coming;
@@ -170,7 +166,7 @@ const around = (all: { lat: number; lon: number }[]): LngLatBoundsLike => [
   [Math.max(...all.map((p) => p.lon)), Math.max(...all.map((p) => p.lat))],
 ];
 
-export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }: Props) {
+export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDates }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<Atlasmap | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -185,6 +181,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<Hit[] | null>(null);
   const [note, setNote] = useState('');
+  const title = useRef<HTMLHeadingElement>(null);
   const act = useRef({ onGo, onTown, open: (_: number) => {} });
 
   useEffect(() => {
@@ -256,6 +253,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
             container: box.current!,
             style: style(ring),
             attributionControl: false,
+            locale: { 'Map.Title': L.map, 'AttributionControl.ToggleAttribution': L.sources },
             dragRotate: false,
             pitchWithRotate: false,
             maxZoom: 18,
@@ -276,6 +274,12 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
       }, 6000);
       m.on('zoom', () => setNear(m.getZoom() >= CLOSE));
       setNear(m.getZoom() >= CLOSE);
+      // By keyboard the arrows move the map, and Enter is a tap in the middle of it.
+      const point = ({ lat, lng }: { lat: number; lng: number }) => {
+        if (m.getZoom() >= CLOSE) act.current.onGo({ lat, lon: turn(lng) });
+        else m.flyTo({ center: [lng, lat], zoom: Math.min(14.5, m.getZoom() + 4) });
+      };
+      m.getCanvas().addEventListener('keydown', (e) => e.key === 'Enter' && point(m.getCenter()));
       m.on('click', (e: MapMouseEvent) => {
         setHits(null);
         const { x, y } = e.point;
@@ -289,9 +293,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
             )[0]
           : undefined;
         if (label) return act.current.onTown(atlas.places[label.properties.id]);
-        const { lat, lng } = e.lngLat;
-        if (m.getZoom() >= CLOSE) act.current.onGo({ lat, lon: turn(lng) });
-        else m.flyTo({ center: e.lngLat, zoom: Math.min(14.5, m.getZoom() + 4) });
+        point(e.lngLat);
       });
       m.on('mousemove', (e: MapMouseEvent) => {
         const on =
@@ -375,7 +377,9 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
     shown.current = null;
     if (at) {
       const c = m.getCenter();
-      if (km(at.lat, at.lon, c.lat, c.lng) > 0.8) m.jumpTo({ center: [at.lon, at.lat], zoom: 14.5 });
+      // Where it stays light there is no spot to look for: the map is as it was left.
+      if (pathMargin(eclipse, at.lat, at.lon) > 0 && km(at.lat, at.lon, c.lat, c.lng) > 0.8)
+        m.jumpTo({ center: [at.lon, at.lat], zoom: 14.5 });
     } else if (was) out();
   }, [ready, town, spots, at]);
 
@@ -428,6 +432,8 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
   }, [ready, cards, on]);
   /** Swiping along the row, the map follows. */
   const look = (i: number) => {
+    // The row says so too when it starts over: that is no reason to stop the map on its way.
+    if (i === on) return;
     setOn(i);
     const m = map.current;
     const c = cards[i];
@@ -442,6 +448,13 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
     setQuery('');
     setNote('');
   }, [calm]);
+  // What a phone's keyboard leaves to be seen: the list ends above it.
+  useEffect(() => {
+    const screen = visualViewport;
+    const fit = () => box.current?.parentElement?.style.setProperty('--seen', `${screen!.height}px`);
+    screen?.addEventListener('resize', fit);
+    return () => screen?.removeEventListener('resize', fit);
+  }, []);
   useEffect(() => {
     const words = query.trim();
     if (words.length < 2) return setHits(null);
@@ -482,6 +495,8 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
   const word = L.word(eclipse.kind === 'ring');
   const asks = mapped(eclipse) ? L.hotel : L.town;
   const pick = (h: Hit) => {
+    // Out of the field, or a phone's keyboard stays over what was found.
+    title.current?.focus({ preventScroll: true });
     if (h.loose) count('other name');
     if (h.box && map.current) {
       setHits(null);
@@ -490,6 +505,11 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
     } else if (h.town) onTown(h.town);
     // The list stays behind the spot, for whoever comes back to try the next one.
     else onGo(h);
+  };
+  const clear = () => {
+    setQuery('');
+    setNote('');
+    field.current?.focus();
   };
   const locate = () => {
     setNote(L.looking);
@@ -504,9 +524,9 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
   };
 
   return (
-    <main class="where">
+    <main class="where" inert={away}>
       <div class="map" ref={box} />
-      <div class="ask">
+      <div class="ask" onKeyDown={(e) => e.key === 'Escape' && query && clear()}>
         <header>
           {(town || near) && (
             <button
@@ -520,7 +540,9 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
               <Back />
             </button>
           )}
-          <h1>{near ? L.tap : (town?.called ?? L.ask)}</h1>
+          <h1 ref={title} tabIndex={-1}>
+            {near ? L.tap : (town?.called ?? L.ask)}
+          </h1>
           <button class="date" onClick={onDates}>
             <i class={eclipse.kind} />
             {shortDay(eclipse.date)}
@@ -549,11 +571,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
             }}
           />
           {query ? (
-            <button
-              type="button"
-              aria-label={L.clear}
-              onClick={() => (setQuery(''), setNote(''), field.current?.focus())}
-            >
+            <button type="button" aria-label={L.clear} onClick={clear}>
               <Close />
             </button>
           ) : (
@@ -582,11 +600,10 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
             ))}
           </ul>
         )}
-        {note && (
-          <p class="note" role="status">
-            {note}
-          </p>
-        )}
+        {/* The first one found is for the ear alone: the eye has the list. */}
+        <p class={note ? 'note' : 'unseen'} role="status">
+          {note || (hits?.[0] && [hits[0].name, hits[0].more, hits[0].gets].filter(Boolean).join(L.comma))}
+        </p>
         {!near && !query && !!cards.length && (
           <Strip
             title={town ? L.free : L.seats}
