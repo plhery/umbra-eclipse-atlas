@@ -61,6 +61,8 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
   const called = (strayed: number) =>
     !at.name ? undefined : strayed < 30 ? named(at.name) : strayed < 500 ? near(at.name) : undefined;
 
+  /** Where one stands now, before it is in the address. */
+  const here = useRef<Parameters<typeof onMove>[0]>(null);
   useEffect(() => {
     let last = '';
     let rest = 0;
@@ -91,7 +93,12 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
           day.from,
         ]);
         clearTimeout(rest);
-        rest = window.setTimeout(() => onMove({ lat, lon, name: called(t.strayed) }), 500);
+        here.current = { lat, lon, name: called(t.strayed) };
+        // The same words a few steps on: the links in "Get ready" still have to lead there.
+        rest = window.setTimeout(() => {
+          onMove(here.current!);
+          setTold(t);
+        }, 500);
         if (now === last) return;
         last = now;
         setTold(t);
@@ -128,6 +135,7 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
   };
   const share = async () => {
     count('share');
+    onMove(here.current!);
     const url = location.href;
     const place = [...new Set([name, ...town, country(told!.town.country)])].map(apart).join(L.comma);
     // Read somewhere else, by somebody who has never seen this page.
