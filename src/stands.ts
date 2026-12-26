@@ -1,7 +1,8 @@
 import { localEclipse, type Coming } from './eclipse';
 import { km } from './geo';
+import { code } from './lang';
 import { mapped } from './mapped';
-import type { Place } from './places';
+import type { Place, Said } from './places';
 
 export const KINDS = [
   'town',
@@ -22,9 +23,24 @@ export type Stand = { kind: Kind; name: string; lat: number; lon: number; dark: 
 
 const FILES = import.meta.glob<{ default: Record<string, PackedStand[]> }>('./data/stands/*.json');
 
+const SAID = import.meta.glob<{ default: Said }>('./data/said/*.json');
+
 /** Without the houses around them nobody could see for themselves why a place is good. */
-const load = async (eclipse: Coming) =>
-  (mapped(eclipse) && (await FILES[`./data/stands/${eclipse.date}.json`]?.())?.default) || {};
+async function load(eclipse: Coming): Promise<Record<string, PackedStand[]>> {
+  if (!mapped(eclipse)) return {};
+  const [file, other] = await Promise.all([
+    FILES[`./data/stands/${eclipse.date}.json`]?.(),
+    SAID[`./data/said/${code}.json`]?.().catch(() => null),
+  ]);
+  const said = other?.default.stands;
+  if (!file || !said) return file?.default ?? {};
+  return Object.fromEntries(
+    Object.entries(file.default).map(([town, all]) => [
+      town,
+      all.map(([kind, name, lat, lon]) => [kind, said[name] ?? name, lat, lon]),
+    ]),
+  );
+}
 
 /** The nearest place to stand from anywhere, if there is one within a short drive. */
 export async function standNear(eclipse: Coming, lat: number, lon: number) {

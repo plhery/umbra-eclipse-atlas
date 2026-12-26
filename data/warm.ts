@@ -39,7 +39,7 @@ console.log(`${stands.length} places to stand: ${wanted.size} files`);
 const { places } = new Atlas(read('places.json'));
 for (const p of [...places].sort((a, b) => b.people - a.people)) add(p.lat, p.lon);
 console.log(`and the towns: ${wanted.size}`);
-const names = new DatabaseSync(`${process.env.COPY_DIR ?? '/copy'}/${date}/names.db`, { readOnly: true });
+const names = new DatabaseSync(`${process.env.COPY_DIR ?? '/copy'}/${date}/search.db`, { readOnly: true });
 const sleep = 'hotel|hôtel|hostal|hostel|resort|riad |pension|pensión|parador|camping|auberge|فندق'.split(
   '|',
 );

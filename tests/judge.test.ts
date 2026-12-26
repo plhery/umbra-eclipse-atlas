@@ -31,7 +31,7 @@ const [LAT, LON] = [36.42342, -5.14723];
 const eclipse = ECLIPSES.find((e) => e.date === '2027-08-02')!;
 const day = dayAt(eclipse, LAT, LON);
 beforeEach(() => {
-  vi.stubGlobal('document', { baseURI: 'http://x/' });
+  vi.stubGlobal('document', { baseURI: 'http://x/', documentElement: { dataset: {} } });
   vi.stubGlobal('fetch', async (url: URL) => ({ url: String(url) }));
 });
 let turn = 0;

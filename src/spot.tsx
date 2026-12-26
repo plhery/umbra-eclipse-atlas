@@ -3,13 +3,27 @@ import { count } from './count';
 import { localEclipse, type Coming } from './eclipse';
 import { km } from './geo';
 import { Back, Close, Glasses, Home, Minus, Plus, Share, Sun } from './icons';
+import { L, rtl } from './lang';
 import { housesAt } from './mapped';
 import type { Atlas, Place } from './places';
 import { loadSkies } from './skies';
 import { Stage, type Told } from './stage';
 import { inSpain, WORLD } from './tiles';
+import { Tongues } from './tongues';
 import type { At } from './where';
-import { clock, country, day, distance, glasses, metres, near, tight, wear } from './words';
+import {
+  apart,
+  clock,
+  country,
+  distance,
+  glasses,
+  metres,
+  named,
+  near,
+  shortDay,
+  tight,
+  wear,
+} from './words';
 
 type Props = {
   atlas: Atlas;
@@ -44,7 +58,7 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
 
   /** A hotel is itself for a few steps, then a place to be near to, then forgotten. */
   const called = (strayed: number) =>
-    strayed < 30 ? at.name : strayed < 500 && at.name ? near(at.name) : undefined;
+    !at.name ? undefined : strayed < 30 ? named(at.name) : strayed < 500 ? near(at.name) : undefined;
 
   useEffect(() => {
     let last = '';
@@ -114,10 +128,10 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
   const share = async () => {
     count('share');
     const url = location.href;
-    const place = [...new Set([name, ...town, country(told!.town.country)])].join(', ');
+    const place = [...new Set([name, ...town, country(told!.town.country)])].map(apart).join(L.comma);
     // Read somewhere else, by somebody who has never seen this page.
-    const line = told!.line.replace(/from \d\d:\d\d|at \d\d:\d\d/, '$& local time');
-    const text = `${place}, ${day(eclipse.label)}. ${told!.big} ${line} Bring eclipse glasses.`;
+    const line = told!.line.replace(/\d\d:\d\d/, L.local);
+    const text = `${rtl ? '\u200f' : ''}${place}${L.comma}${shortDay(eclipse.date)}. ${told!.big} ${line} ${L.bring}`;
     if (navigator.share && matchMedia('(pointer: coarse)').matches)
       try {
         return await navigator.share({ text, url });
@@ -132,25 +146,23 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
   const label = !told
     ? ''
     : told.act === 'sure'
-      ? 'Get ready'
+      ? L.ready
       : told.act === 'move'
-        ? told.step
-          ? `Move me ${metres(told.step)}`
-          : 'Move me'
+        ? L.move(told.step ? metres(told.step) : '')
         : told.act === 'stand'
-          ? 'Take me there'
+          ? L.there
           : told.act === 'map'
-            ? 'Back to the map'
+            ? L.back
             : told.act === 'away'
-              ? `Take me to ${told.out!.place.name}, ${distance(told.out!.far)}`
-              : 'Looking…';
+              ? L.away(told.out!.place.called, distance(told.out!.far))
+              : L.looking;
   const off = told ? km(told.lat, told.lon, told.town.lat, told.town.lon) : 0;
   const name =
-    (told ? called(told.strayed) : at.name) ??
-    (told ? (off > 0.7 ? near(told.town.name) : told.town.name) : '');
+    (told ? called(told.strayed) : at.name && named(at.name)) ??
+    (told ? (off > 0.7 ? near(told.town.called) : told.town.called) : '');
   /** A beach or a hotel says little without its town. Far out the nearest one may well be the wrong one. */
   const town =
-    !told || name.includes(told.town.name) ? [] : [off > 8 ? country(told.town.country) : told.town.name];
+    !told || name.includes(told.town.called) ? [] : [off > 8 ? country(told.town.country) : told.town.called];
   const local = told?.day.local;
   // Where every spot is as good as the next there is no ground to look around on, only the Sun.
   const plain = useMemo(() => !localEclipse(eclipse, at.lat, at.lon).dark || !housesAt(at.lat, at.lon), []);
@@ -167,7 +179,7 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
 
   return (
     <main class={bare ? 'spot light' : 'spot'}>
-      <canvas ref={sky} role="img" aria-label="What you see from there, looking towards the Sun" />
+      <canvas ref={sky} role="img" aria-label={L.view} />
       <div class="time">
         {now && (
           <button class={now.off ? 'wear off' : 'wear'} onClick={() => sure.current?.showModal()}>
@@ -180,7 +192,7 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
           <canvas ref={track} />
           <input
             type="range"
-            aria-label="Time"
+            aria-label={L.time}
             aria-valuetext={when ? clock(when, zone) : ''}
             min={told?.day.from ?? 0}
             max={told?.day.to ?? 1}
@@ -191,40 +203,40 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
         </div>
       </div>
       <div class="chart" ref={chart} />
-      <canvas
-        ref={floor}
-        class="floor"
-        tabIndex={0}
-        role="application"
-        aria-label="Map around your spot. Drag, or use the arrow keys, to move it."
-      />
+      <canvas ref={floor} class="floor" tabIndex={0} role="application" aria-label={L.ground} />
       <div class="tools">
-        <button aria-label="Zoom out" onClick={() => stage.current?.nearer(false)}>
+        <button aria-label={L.further} onClick={() => stage.current?.nearer(false)}>
           <Minus />
         </button>
-        <button aria-label="Zoom in" onClick={() => stage.current?.nearer(true)}>
+        <button aria-label={L.nearer} onClick={() => stage.current?.nearer(true)}>
           <Plus />
         </button>
         <button
           class="compass"
           ref={compass}
-          aria-label={told?.north ? 'Turn the map to the Sun' : 'Turn the map north'}
+          aria-label={told?.north ? L.sunUp : L.northUp}
           onClick={() => stage.current?.turn()}
         >
-          <i />N
+          <i />
+          {L.north}
         </button>
       </div>
       <header class="top">
         <button class="leave" onClick={onBack}>
           <Back />
-          Map
+          {L.map}
         </button>
         <p>
-          {name}
-          <small>{[...town, day(eclipse.label)].join(', ')}</small>
+          <bdi>{name}</bdi>
+          <small>
+            {town.map((t) => (
+              <bdi>{t}</bdi>
+            ))}
+            {(town.length ? L.comma : '') + shortDay(eclipse.date)}
+          </small>
         </p>
-        <button class="share" onClick={share} disabled={!told} aria-label="Share this spot">
-          {sent ? 'Copied' : <Share />}
+        <button class="share" onClick={share} disabled={!told} aria-label={L.share}>
+          {sent ? L.copied : <Share />}
         </button>
       </header>
       <section class="sheet" ref={sheet} aria-live="polite">
@@ -232,7 +244,7 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
         <p>{told && tight(told.line)}</p>
         <a class="by" href="about.html" target="_blank">
           {bare
-            ? 'Sources'
+            ? L.sources
             : told?.far
               ? '© OpenMapTiles, OpenStreetMap'
               : `${told ? photoBy(told.lat, told.lon) : ''}© OpenStreetMap, Overture`}
@@ -242,53 +254,58 @@ export function Spot({ atlas, eclipse, at, onBack, onTown, onSpot, onAnswer, onM
         </button>
       </section>
       <dialog ref={sure} onClick={(e) => e.target === sure.current && sure.current?.close()}>
-        <button class="close" aria-label="Close" onClick={() => sure.current?.close()}>
+        <button class="close" aria-label={L.close} onClick={() => sure.current?.close()}>
           <Close />
         </button>
-        <h2>Get ready</h2>
+        <h2>{L.ready}</h2>
         {told && local && (
           <ol>
             <li>
               <Home />
               <div>
-                <h3>From home</h3>
-                <p>See where the Sun will be.</p>
+                <h3>{L.home[0]}</h3>
+                <p>{L.home[1]}</p>
                 <a href={street()} target="_blank" rel="noopener">
-                  Open Street View
+                  {L.home[2]}
                 </a>
               </div>
             </li>
             <li>
               <Sun />
               <div>
-                <h3>The day before</h3>
+                <h3>{L.before[0]}</h3>
                 <p>
-                  Stand here at <b>{clock(then!, zone)}</b>. Sun on your face? You’ll see it.
+                  {L.before[1]}
+                  <b>{clock(then!, zone)}</b>
+                  {L.before[2]}
                 </p>
                 <a
                   href={`https://www.google.com/maps/dir/?api=1&destination=${told.lat.toFixed(6)}%2C${told.lon.toFixed(6)}`}
                   target="_blank"
                   rel="noopener"
                 >
-                  Directions
+                  {L.before[3]}
                 </a>
               </div>
             </li>
             <li>
               <Glasses />
               <div>
-                <h3>Eclipse glasses</h3>
-                <p>Never look at the Sun without certified ones. {glasses(local.kind)}</p>
+                <h3>{L.glasses[0]}</h3>
+                <p>
+                  {L.glasses[1]} {glasses(local.kind)}
+                </p>
               </div>
             </li>
           </ol>
         )}
         <p class="credit">
-          Heights are measured from space and can be wrong.{' '}
+          {L.heights}{' '}
           <a href="about.html" target="_blank">
-            Sources and privacy
+            {L.privacy}
           </a>
         </p>
+        <Tongues />
       </dialog>
     </main>
   );

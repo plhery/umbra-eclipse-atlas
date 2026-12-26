@@ -49,7 +49,7 @@ describe('glasses', () => {
   it('come off in full darkness only', () => {
     expect(glasses('total')).toMatch(/^Off only while it’s fully dark/);
     for (const kind of ['ring', 'partial', 'none'] as const) {
-      expect(glasses(kind)).toMatch(/^On the whole time/);
+      expect(glasses(kind)).toMatch(/^Keep them on the whole time/);
       expect(glasses(kind)).not.toMatch(/off/i);
     }
   });

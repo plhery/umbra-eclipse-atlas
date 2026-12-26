@@ -1,10 +1,11 @@
 import type { StyleSpecification } from 'maplibre-gl';
 import world from './data/world.json?url';
+import { code, L } from './lang';
+import { country } from './words';
 
 export const INK = '#221a3a';
 const FONT = ['Noto Sans Bold'];
 const THIN = ['Noto Sans Regular'];
-const NAME = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name']];
 const [SEA, LAND] = ['#a9d8e2', '#f6ecd6'];
 /** Further out than this we draw the world ourselves: a small file, where the map's own tiles weigh megabytes. */
 const FAR = 6;
@@ -17,6 +18,27 @@ const COUNTRY = {
   },
   paint: { 'text-color': '#7a6a93', 'text-halo-color': LAND, 'text-halo-width': 1.4 },
 };
+/** What the map calls a place, in the reader's language, or else in letters most people can read. */
+const names = () => [
+  'coalesce',
+  ...[code, ...(code === 'en' || code === 'ar' ? ['en', 'latin'] : ['latin', 'en'])].map((l) => [
+    'get',
+    `name:${l}`,
+  ]),
+  ['get', 'name'],
+];
+const AZ = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'];
+/** Our own small world has English names and country codes. */
+const lands = () => {
+  const said = AZ.flatMap((a) => AZ.map((b) => [a + b, country(a + b)])).filter(([c, name]) => c !== name);
+  return code === 'en'
+    ? ['get', 'name']
+    : [
+        'coalesce',
+        ['get', ['to-string', ['get', 'code']], ['literal', Object.fromEntries(said)]],
+        ['get', 'name'],
+      ];
+};
 const kind = (name: string) => ['==', ['get', 'kind'], name];
 const empty = { type: 'FeatureCollection' as const, features: [] };
 
@@ -24,8 +46,9 @@ const empty = { type: 'FeatureCollection' as const, features: [] };
  * A plain map: sea, land and the dark across it. Streets and houses only come out close by.
  * Alone: without our own towns on it, so with those of the map itself.
  */
-export const style = (ring: boolean, alone = false): StyleSpecification =>
-  ({
+export const style = (ring: boolean, alone = false) => {
+  const NAME = names();
+  return {
     version: 8,
     glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
     sources: {
@@ -33,7 +56,9 @@ export const style = (ring: boolean, alone = false): StyleSpecification =>
         type: 'vector',
         url: 'https://tiles.openfreemap.org/planet',
         attribution:
-          '© <a href="https://openmaptiles.org" target="_blank">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>, GeoNames, Copernicus <a href="about.html" target="_blank">Sources and privacy</a>',
+          '© <a href="https://openmaptiles.org" target="_blank">OpenMapTiles</a> © <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>, GeoNames, Copernicus <a href="about.html" target="_blank">' +
+          L.privacy +
+          '</a>',
       },
       world: { type: 'geojson', data: new URL(world, document.baseURI).href },
       path: { type: 'geojson', data: empty },
@@ -203,7 +228,7 @@ export const style = (ring: boolean, alone = false): StyleSpecification =>
         source: 'world',
         maxzoom: FAR,
         filter: kind('country'),
-        layout: { ...COUNTRY.layout, 'text-field': ['get', 'name'], 'symbol-sort-key': ['get', 'rank'] },
+        layout: { ...COUNTRY.layout, 'text-field': lands(), 'symbol-sort-key': ['get', 'rank'] },
         paint: COUNTRY.paint,
       },
       {
@@ -340,4 +365,5 @@ export const style = (ring: boolean, alone = false): StyleSpecification =>
         },
       },
     ],
-  }) as unknown as StyleSpecification;
+  } as unknown as StyleSpecification;
+};

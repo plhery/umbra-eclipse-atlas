@@ -19,7 +19,6 @@ export type Kind = 'total' | 'ring';
 
 export type Eclipse = {
   date: string;
-  label: string;
   kind: Kind;
   elements: Elements;
   /** Terrestrial Time minus Universal Time, in seconds. */
@@ -28,6 +27,7 @@ export type Eclipse = {
 
 /** One of the eclipses worth planning for, with what there is to say about it as a whole. */
 export type Coming = Eclipse & {
+  /** Countries by code, and parts of them by the names in src/lang. */
   where: string;
   saros: number;
   gamma: number;
@@ -62,15 +62,8 @@ export function deltaT(year: number) {
   return 69.2 + 0.2 * past + 0.0035 * past * past;
 }
 
-const dated = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
 const make = (date: string, kind: Kind, elements: Row): Eclipse => ({
   date,
-  label: dated.format(Date.parse(date)),
   kind,
   elements: toElements(elements),
   deltaT: deltaT(+date.slice(0, 4)),
@@ -316,5 +309,5 @@ export function eclipseFor(timeZone: string, now: number) {
   const ahead = ECLIPSES.filter((e) => e.kind === 'total' && isAhead(e, now));
   if (!ahead.length) return ECLIPSES[ECLIPSES.length - 1];
   const south = /^(Australia|Antarctica)\/|^Pacific\/(Auckland|Chatham)/.test(timeZone);
-  return (south && ahead.find((e) => /Australia/.test(e.where))) || ahead[0];
+  return (south && ahead.find((e) => /AU/.test(e.where))) || ahead[0];
 }

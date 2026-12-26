@@ -4,10 +4,11 @@ import { ECLIPSES, eclipseFor, isAhead, localEclipse, type Coming } from './ecli
 import { km } from './geo';
 import { Close } from './icons';
 import { housesAt } from './mapped';
+import { code, L } from './lang';
 import { loadAtlas, type Atlas, type Place } from './places';
 import { Spot } from './spot';
 import { Where, type At } from './where';
-import { lasting } from './words';
+import { day, lands, lasting } from './words';
 
 /** One eclipse, one town to look around in or none, one spot or none. The town goes by name and country. */
 type View = { eclipse: Coming; town: string; at: At | null };
@@ -94,7 +95,7 @@ export function App() {
   }, [atlas, view.town]);
 
   useEffect(() => {
-    loadAtlas().then(setAtlas);
+    loadAtlas(code).then(setAtlas);
     const back = () => {
       const [from, to] = [here.current, read()];
       // Out of a town and back to the whole path: whatever spot came before is over.
@@ -111,7 +112,7 @@ export function App() {
   useEffect(() => {
     if (!town || at) return;
     if (localEclipse(eclipse, town.lat, town.lon).dark && housesAt(town.lat, town.lon)) return;
-    const to = { eclipse, town: '', at: { lat: town.lat, lon: town.lon, name: town.name } };
+    const to = { eclipse, town: '', at: { lat: town.lat, lon: town.lon, name: town.called } };
     history.replaceState({ town: '', deep: kept() ? 1 : 0 } satisfies Kept, '', hash(to));
     setView(to);
     setVisit((v) => v + 1);
@@ -177,10 +178,10 @@ export function App() {
         />
       )}
       <dialog ref={dates} class="dates" onClick={(e) => e.target === dates.current && dates.current?.close()}>
-        <button class="close" aria-label="Close" onClick={() => dates.current?.close()}>
+        <button class="close" aria-label={L.close} onClick={() => dates.current?.close()}>
           <Close />
         </button>
-        <h2>Which eclipse?</h2>
+        <h2>{L.which}</h2>
         <ul>
           {ECLIPSES.filter((e) => isAhead(e, Date.now())).map((e) => (
             <li key={e.date}>
@@ -195,12 +196,12 @@ export function App() {
               >
                 <i class={e.kind} />
                 <span>
-                  {e.label}
-                  <small>{e.where}</small>
+                  {day(e.date)}
+                  <small>{lands(e.where)}</small>
                 </span>
                 <b>
                   {lasting(e.longest, e)}
-                  <small>{e.kind === 'ring' ? 'ring' : 'dark'}</small>
+                  <small>{L.word(e.kind === 'ring')}</small>
                 </b>
               </button>
             </li>

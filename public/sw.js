@@ -27,12 +27,13 @@ addEventListener('fetch', (e) => {
   if (request.method !== 'GET' || url.origin !== root.origin) return;
   const path = url.pathname.slice(root.pathname.length);
   const page = request.mode === 'navigate';
-  if (page && path) return;
+  // The map, in any of its languages.
+  if (page && !/^([a-z-]+\/)?$/.test(path)) return;
   // The page itself comes fresh whenever it can; its parts and the land never change under the same name.
   const land = /^(around|hills)\//.test(path);
   if (!page && !land && !/^assets\/|\.(svg|png|webmanifest)$/.test(path)) return;
   const name = land ? LAND : SITE;
-  const key = page ? root.href : request;
+  const key = page ? root.href + path : request;
   e.respondWith(
     (async () => {
       const kept = () => caches.match(key, { cacheName: name });

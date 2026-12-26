@@ -17,6 +17,7 @@ body,
   color: var(--ink);
   font:
     500 18px/1.3 'Familjen Grotesk Variable',
+    'Readex Pro Variable',
     system-ui,
     sans-serif;
   -webkit-text-size-adjust: 100%;
@@ -27,6 +28,7 @@ main {
 }
 button,
 input,
+select,
 a {
   font: inherit;
   color: inherit;
@@ -120,18 +122,22 @@ small {
 /* On the picture: what to wear at that minute. */
 .wear {
   position: absolute;
-  left: 12px;
+  inset-inline-start: 12px;
   bottom: calc(100% + 10px);
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 36px;
-  padding: 0 14px 0 11px;
+  max-width: calc(100% - 24px);
+  min-height: 36px;
+  padding-block: 3px;
+  padding-inline: 11px 14px;
   border-radius: 18px;
   background: var(--paper);
   color: var(--ink);
   font-size: 16px;
+  text-wrap: balance;
   font-weight: 700;
+  text-align: start;
 }
 .wear.off {
   background: var(--sun);
@@ -205,13 +211,19 @@ small {
 }
 .leave {
   gap: 3px;
-  padding: 0 17px 0 9px;
+  padding-inline: 9px 17px;
 }
 .share {
   min-width: 44px;
-  margin-left: auto;
+  margin-inline-start: auto;
   padding: 0 11px;
   font-weight: 600;
+}
+/* A name keeps its own direction, so that a long one loses its end and never its beginning. */
+bdi {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .top p {
   min-width: 0;
@@ -225,11 +237,11 @@ small {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+/* Where there is no room for both, the town loses its end and not the day. */
 .top small {
-  overflow: hidden;
+  display: flex;
   font-size: 13px;
   color: #e4dcee;
-  text-overflow: ellipsis;
 }
 /* Below it, the ground: closer, further out, and which way is up. */
 .floor,
@@ -254,15 +266,17 @@ small {
   width: 44px;
 }
 .tools button:first-child {
-  border-radius: 22px 0 0 22px;
+  border-start-start-radius: 22px;
+  border-end-start-radius: 22px;
 }
 .tools button:nth-child(2) {
-  border-radius: 0 22px 22px 0;
-  border-left: 1px solid #221a3a26;
+  border-start-end-radius: 22px;
+  border-end-end-radius: 22px;
+  border-inline-start: 1px solid #221a3a26;
 }
 .tools .compass {
   position: relative;
-  margin-left: 8px;
+  margin-inline-start: 8px;
   border-radius: 50%;
   font-size: 15px;
 }
@@ -313,13 +327,14 @@ small {
 }
 .by {
   position: absolute;
-  right: 10px;
+  inset-inline-end: 10px;
   bottom: calc(100% + 5px);
   padding: 3px 7px;
   border-radius: 8px;
   background: #1d1747a8;
   color: var(--paper);
   font-size: 11px;
+  direction: ltr;
 }
 .main {
   display: block;
@@ -368,7 +383,7 @@ small {
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 12px;
-  padding-left: 2px;
+  padding-inline-start: 2px;
 }
 .ask h1 {
   font-size: 27px;
@@ -380,7 +395,7 @@ small {
   align-items: center;
   gap: 5px;
   height: 38px;
-  padding: 0 9px 0 11px;
+  padding-inline: 11px 9px;
   border-radius: 19px;
   background: var(--ink);
   color: var(--paper);
@@ -402,7 +417,7 @@ small {
 .date i {
   width: 14px;
   height: 14px;
-  margin: 0 4px 0 1px;
+  margin-inline: 1px 4px;
   box-shadow:
     0 0 0 2px #ffe9b8,
     0 0 7px 3px var(--sun);
@@ -423,7 +438,7 @@ small {
   align-items: center;
   gap: 10px;
   height: 54px;
-  padding: 0 5px 0 15px;
+  padding-inline: 15px 5px;
   border-radius: 16px;
   background: #f3e8d2;
 }
@@ -463,7 +478,7 @@ small {
   width: 100%;
   padding: 9px 12px;
   border-radius: 12px;
-  text-align: left;
+  text-align: start;
   line-height: 1.2;
 }
 .found button:hover,
@@ -499,7 +514,31 @@ small {
   place-items: center;
   width: 38px;
   height: 38px;
-  margin: 0 -2px 0 -8px;
+  margin-inline: -8px -2px;
+}
+
+/* Another language: a word on the map, a line under the credits. */
+.tongues {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 16px;
+  font-weight: 600;
+}
+.tongues svg {
+  width: 18px;
+}
+.tongues select {
+  /* As tall as a finger, without taking the room. */
+  height: 44px;
+  margin: -11px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
 }
 
 /* Places to go: a row to swipe on a phone, a list on anything wider. */
@@ -539,11 +578,13 @@ small {
   align-items: center;
   gap: 11px;
   width: 282px;
-  height: 62px;
-  padding: 0 10px 0 13px;
+  height: 100%;
+  min-height: 62px;
+  padding-block: 6px;
+  padding-inline: 13px 10px;
   border-radius: 16px;
   background: #f3e8d2;
-  text-align: left;
+  text-align: start;
   line-height: 1.2;
 }
 .cards span {
@@ -554,8 +595,15 @@ small {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.cards bdi {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
 .cards small {
   font-weight: 500;
+  white-space: normal;
 }
 .cards b,
 .found b {
@@ -650,10 +698,12 @@ small {
     animation: none;
   }
 }
-.where:has(.strip) .maplibregl-ctrl-bottom-right {
+.where:has(.strip) :is(.maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left) {
   bottom: 124px;
 }
 .where .maplibregl-ctrl-attrib {
+  direction: ltr;
+  text-align: left;
   font-size: 11px;
   line-height: 20px;
 }
@@ -713,10 +763,13 @@ dialog li a {
 .credit a {
   color: inherit;
 }
+dialog .tongues {
+  margin-top: 16px;
+}
 .close {
   position: absolute;
   top: 12px;
-  right: 12px;
+  inset-inline-end: 12px;
   display: grid;
   place-items: center;
   width: 44px;
@@ -727,7 +780,7 @@ dialog li a {
 }
 .dates b {
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: end;
 }
 
 @media (min-width: 760px) {
@@ -735,8 +788,7 @@ dialog li a {
     grid-template-rows: minmax(0, 52%) auto minmax(0, 1fr);
   }
   .sheet {
-    left: 24px;
-    right: auto;
+    inset-inline: 24px auto;
     bottom: 24px;
     width: 380px;
     padding: 20px;
@@ -750,7 +802,7 @@ dialog li a {
     bottom: 72px;
   }
   .light .wear {
-    left: 428px;
+    inset-inline-start: 428px;
   }
   .by {
     position: fixed;
@@ -761,8 +813,7 @@ dialog li a {
   }
   .ask {
     top: 24px;
-    left: 24px;
-    right: auto;
+    inset-inline: 24px auto;
     width: 420px;
     padding: 20px;
     border-radius: 22px;
@@ -787,14 +838,15 @@ dialog li a {
     width: 100%;
     height: auto;
     min-height: 52px;
-    padding: 7px 10px 7px 12px;
+    padding-block: 7px;
+    padding-inline: 12px 10px;
     border-radius: 12px;
     background: none;
   }
   .cards span {
     white-space: normal;
   }
-  .where:has(.strip) .maplibregl-ctrl-bottom-right {
+  .where:has(.strip) :is(.maplibregl-ctrl-bottom-right, .maplibregl-ctrl-bottom-left) {
     bottom: 0;
   }
   dialog {
@@ -806,10 +858,54 @@ dialog li a {
   }
 }
 @media (max-width: 350px) {
+  .top {
+    gap: 6px;
+  }
+  .top p {
+    padding-inline: 10px;
+  }
+  .top small {
+    font-size: 12px;
+  }
+  .leave {
+    padding-inline: 7px 13px;
+  }
   .ask h1 {
     font-size: 24px;
   }
   .ask input {
     font-size: 18px;
+  }
+}
+
+/* From right to left. Arabic letters stand taller, and hold hands. */
+[dir='rtl'] {
+  * {
+    letter-spacing: 0 !important;
+  }
+  bdi {
+    text-align: right;
+  }
+  :is(.leave, .back) svg {
+    transform: scaleX(-1);
+  }
+  :is(.ask, .sheet, .strip, dialog) :is(h1, h2) {
+    line-height: 1.25;
+  }
+  .main,
+  .top p {
+    line-height: 1.25;
+  }
+}
+/* The hours run from left to right on every clock and map of the day. */
+.rail {
+  direction: ltr;
+}
+@media (max-width: 350px) {
+  /* The town and the day need the room more than the word beside the arrow. */
+  [dir='rtl'] .leave {
+    width: 44px;
+    padding: 0;
+    font-size: 0;
   }
 }

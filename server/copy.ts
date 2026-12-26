@@ -52,7 +52,14 @@ export const copies: Copy[] = (existsSync(FOLDER) ? readdirSync(FOLDER) : []).fl
   const tiles = Object.fromEntries(
     Object.keys(THEMES).map((t) => [t, new PMTiles(onDisk(join(dir, `${t}.pmtiles`)))]),
   ) as Copy['tiles'];
-  return [{ eclipse, tiles, names: new Names(join(dir, 'names.db')), release }];
+  return [
+    {
+      eclipse,
+      tiles,
+      names: new Names(join(dir, existsSync(join(dir, 'search.db')) ? 'search.db' : 'names.db')),
+      release,
+    },
+  ];
 });
 
 /** The copy a tile is in. A tile it does not hold is then an empty one. */

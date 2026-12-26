@@ -17,8 +17,9 @@ It works in `build/`, a disk of 10 GB of its own, in one container at a time wit
 1. `region.ts`: the shape to cut out, every square about 20 km wide that touches the path.
 2. `pmtiles extract`: only the squares inside it, from the bucket. Only the closest zoom, the one the site reads.
 3. `fetch.ts`: the names, one file per region. They come from OpenStreetMap, prepared for Photon.
-4. `names.ts`: one small search file out of them.
-5. `seal.ts`: is every square of the path there, as long as the original, and 200 of each file the same byte for byte? Only then does it write `copy.json`: release, date, sizes and SHA-256 of every file. The site ignores a folder without it.
+4. `narrow.ts`: only the lines of them along the path, 200 to 350 MB, in `build/raw/<date>.jsonl.zst`. Keep that file: another language needs only step 5 again.
+5. `names.ts`: one search file out of them, `search.db`, with the names in every language of the site.
+6. `seal.ts`: is every square of the path there, as long as the original, and 200 of each file the same byte for byte? Only then does it write `copy.json`: release, date, sizes and SHA-256 of every file. The site ignores a folder without it.
 
 ## Use it
 

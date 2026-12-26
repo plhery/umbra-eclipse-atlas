@@ -6,7 +6,7 @@ import { createReadStream, rmSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { createZstdDecompress } from 'node:zlib';
-import { plain } from '../server/names.ts';
+import { bareOf, plain } from '../server/names.ts';
 import { ECLIPSES, pathMargin } from '../src/eclipse.ts';
 
 const WIDE = 100;
@@ -31,38 +31,51 @@ type Raw = {
   bbox?: [number, number, number, number];
 };
 
-const SPOKEN = ['en', 'es', 'fr', 'ar', 'de', 'it'];
+/** The languages of the site, and the two that may come next. */
+const SPOKEN = ['en', 'es', 'fr', 'ar', 'de', 'it', 'pt'];
+const [ENGLISH, ...OTHERS] = SPOKEN;
 const lands = SPOKEN.map((l) => new Intl.DisplayNames(l, { type: 'region' }));
-const landOf = new Map<string, { name: string; words: string }>();
+const landOf = new Map<string, string>();
+/** A country in every language. */
 const land = (code: string) => {
-  let one = landOf.get(code);
-  if (!one) {
-    const said = lands.map((l) => l.of(code.toUpperCase()) ?? '');
-    landOf.set(code, (one = { name: said[0], words: said.join(' ') }));
-  }
-  return one;
+  let words = landOf.get(code);
+  if (words === undefined)
+    landOf.set(code, (words = lands.map((l) => l.of(code.toUpperCase()) ?? '').join(' ')));
+  return words;
 };
 const LATIN = /\p{Script=Latin}/u;
-const OTHER = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]+/gu;
+const ARABIC = /\p{Script=Arabic}/u;
+const NOT_LATIN = /[^\p{Script=Latin}\p{Script=Common}\p{Script=Inherited}]+/gu;
+const NOT_ARABIC = /[^\p{Script=Arabic}\p{Script=Common}\p{Script=Inherited}]+/gu;
 const flat = (v: string | string[] | undefined) => (Array.isArray(v) ? v.join(' ') : (v ?? ''));
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
-/** The name to show: in English, or else in letters most people can read, or else as it is. */
-function shown(of: Words, key = 'name') {
-  const own = one(of[key]);
-  const all = [of[`${key}:en`], own, of.int_name, of[`${key}:fr`], of[`${key}:es`], of[`${key}:de`]].map(one);
-  const name = all.find((n) => n && LATIN.test(n));
-  if (!name) return own ?? '';
-  // Moroccan signs say everything three times.
-  const latin = name
-    .replace(OTHER, ' ')
+/** Moroccan signs say everything three times: here in one kind of letters only. */
+const only = (name: string, others: RegExp) => {
+  const some = name
+    .replace(others, ' ')
     .replace(/\s+/g, ' ')
-    .replace(/^[\s\-–/|,()]+|[\s\-–/|,(]+$/g, '');
-  return latin.replace(/[^\p{L}]/gu, '').length > 2 ? latin : name;
+    .replace(/^[\s\-–/|,،()]+|[\s\-–/|,،(]+$/g, '');
+  return some.replace(/[^\p{L}]/gu, '').length > 2 ? some : name;
+};
+/** The name to show: in that language, or else the one on the spot, or else in letters its readers know. */
+function shown(of: Words, key: string, lang: string): string {
+  const own = one(of[key]);
+  const said = one(of[`${key}:${lang}`]);
+  if (lang === 'ar') {
+    const name = [said, own].find((n) => n && ARABIC.test(n));
+    return name ? only(name, NOT_ARABIC) : shown(of, key, ENGLISH);
+  }
+  const all = [said, own, one(of.int_name), ...['en', 'fr', 'es', 'de'].map((l) => one(of[`${key}:${l}`]))];
+  const name = all.find((n) => n && LATIN.test(n));
+  return name ? only(name, NOT_LATIN) : (own ?? '');
 }
-/** Every word once. */
+/** Every word once, in Arabic also without its article. */
 const once = (s: string, but = '') => {
   const skip = new Set(but.split(' '));
-  return [...new Set(plain(s).split(' '))].filter((w) => w && !skip.has(w)).join(' ');
+  const all = plain(s)
+    .split(' ')
+    .flatMap((w) => [w, bareOf(w)]);
+  return [...new Set(all)].filter((w) => w && !skip.has(w)).join(' ');
 };
 
 /** What people look for on a holiday, a little ahead of what they don't. */
@@ -87,10 +100,10 @@ const db = new DatabaseSync(out, { defensive: false });
 db.exec(`
   PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF; PRAGMA cache_size = -200000; PRAGMA page_size = 4096;
   CREATE TABLE raw (id INTEGER PRIMARY KEY, osm TEXT, name TEXT, more TEXT, lat REAL, lon REAL, box TEXT,
-    weight REAL, says TEXT, around TEXT);
+    weight REAL, says TEXT, around TEXT, land TEXT, said TEXT);
   CREATE TABLE door (street INTEGER, number TEXT, lat REAL, lon REAL, osm TEXT);
 `);
-const put = db.prepare('INSERT INTO raw VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+const put = db.prepare('INSERT INTO raw VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
 const hang = db.prepare('INSERT INTO door VALUES (?, ?, ?, ?, ?)');
 const streets = new Map<string, number>();
 const count: Record<string, number> = {};
@@ -100,7 +113,7 @@ function keep(p: Raw) {
   const [lon, lat] = p.centroid;
   if (!near(lat, lon) || NEVER.has(p.osm_key)) return;
   const [a, home] = [p.address ?? {}, land(p.country_code)];
-  const town = shown(a, 'city') || shown(a, 'county') || shown(a, 'state');
+  const town = (l: string) => shown(a, 'city', l) || shown(a, 'county', l) || shown(a, 'state', l);
   const osm = p.object_type + p.object_id;
   const spot = [Math.round(lat * 1e6) / 1e6, Math.round(lon * 1e6) / 1e6] as const;
   const around = (name: string) => {
@@ -108,16 +121,26 @@ function keep(p: Raw) {
       a[k],
       ...SPOKEN.map((l) => a[`${k}:${l}`]),
     ]);
-    return once([...said.map(flat), p.housenumber, p.postcode, home.words].join(' '), name);
+    return once([...said.map(flat), p.housenumber, p.postcode, home].join(' '), name);
   };
-  const add = (name: string, says: string, more: (string | undefined)[], weight: number, box = false) => {
-    const all = more.filter((m, i) => m && m !== name && more.indexOf(m) === i).join(', ');
+  type In = (lang: string) => string;
+  const add = (named: In, says: string, where: In, weight: number, box = false) => {
+    const as = (l: string) => {
+      const [name, more] = [named(l), [where(l), town(l)]];
+      const all = more.filter((m, i) => m && m !== name && more.indexOf(m) === i);
+      return [name, all.join(l === 'ar' ? '، ' : ', ')];
+    };
+    const [name, more] = as(ENGLISH);
+    const said = OTHERS.map((l) => [l, as(l)] as const).filter(([, s]) => s[0] !== name || s[1] !== more);
     const b = box && p.bbox ? JSON.stringify(p.bbox.map((v) => Math.round(v * 1e4) / 1e4)) : null;
-    put.run(++id, osm, name, all, ...spot, b, weight, says, around(says));
+    const others = said.length ? JSON.stringify(Object.fromEntries(said)) : null;
+    const country = p.country_code.toUpperCase();
+    put.run(++id, osm, name, more, ...spot, b, weight, says, around(says), country, others);
     count[p.country_code] = (count[p.country_code] ?? 0) + 1;
     return id;
   };
-  const street = shown(a, 'street');
+  const nowhere = () => '';
+  const street = (l: string) => shown(a, 'street', l);
   const inTown = (name: string) => `${plain(name)}|${plain(flat(a.city) || flat(a.county))}`;
   if (p.name?.name && p.address_type === 'street') {
     // One street is many pieces on the map.
@@ -125,14 +148,19 @@ function keep(p: Raw) {
     if (!streets.has(key))
       streets.set(
         key,
-        add(shown(p.name), once(Object.values(p.name).map(flat).join(' ')), [town, home.name], p.importance),
+        add(
+          (l) => shown(p.name!, 'name', l),
+          once(Object.values(p.name).map(flat).join(' ')),
+          nowhere,
+          p.importance,
+        ),
       );
   } else if (p.name && (p.name.name || p.name['name:en'])) {
     const liked = LIKED[`${p.osm_key} ${p.osm_value}`] ?? 0;
-    const where = street && [street, p.housenumber].filter(Boolean).join(' ');
+    const where = (l: string) => street(l) && [street(l), p.housenumber].filter(Boolean).join(' ');
     const wide = TOWNISH.has(p.address_type);
     const names = once(Object.values(p.name).map(flat).join(' '));
-    add(shown(p.name), names, [where, town, home.name], p.importance + liked + (wide ? 0.1 : 0), wide);
+    add((l) => shown(p.name!, 'name', l), names, where, p.importance + liked + (wide ? 0.1 : 0), wide);
   }
   if (!p.housenumber || !a.street) return;
   const key = inTown(flat(a.street));
@@ -144,7 +172,7 @@ function keep(p: Raw) {
         .map(([, v]) => flat(v))
         .join(' '),
     );
-    streets.set(key, (at = add(street, said, [town, home.name], 0.05)));
+    streets.set(key, (at = add(street, said, nowhere, 0.05)));
   }
   for (const number of p.housenumber.split(/[;,]/))
     (hang.run(at, plain(number).replace(/ /g, ''), ...spot, osm), doors++);
@@ -173,11 +201,12 @@ streets.clear();
 // The most important first: the search looks at the first ones it meets.
 db.exec(`
   COMMIT;
-  CREATE TABLE place (id INTEGER PRIMARY KEY, osm TEXT, name TEXT, more TEXT, lat REAL, lon REAL, box TEXT, weight REAL);
+  CREATE TABLE place (id INTEGER PRIMARY KEY, osm TEXT, name TEXT, more TEXT, lat REAL, lon REAL, box TEXT, weight REAL,
+    land TEXT, said TEXT);
   CREATE TABLE turn (old INTEGER PRIMARY KEY, id INTEGER);
   BEGIN;
   INSERT INTO turn SELECT id, row_number() OVER (ORDER BY weight DESC, id) FROM raw;
-  INSERT INTO place SELECT t.id, r.osm, r.name, r.more, r.lat, r.lon, r.box, round(r.weight, 4)
+  INSERT INTO place SELECT t.id, r.osm, r.name, r.more, r.lat, r.lon, r.box, round(r.weight, 4), r.land, r.said
     FROM raw r JOIN turn t ON t.old = r.id ORDER BY t.id;
   CREATE TABLE house (street INTEGER, number TEXT, lat REAL, lon REAL, osm TEXT, PRIMARY KEY (street, number)) WITHOUT ROWID;
   INSERT OR IGNORE INTO house SELECT t.id, d.number, d.lat, d.lon, d.osm FROM door d JOIN turn t ON t.old = d.street

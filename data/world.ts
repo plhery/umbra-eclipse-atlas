@@ -82,6 +82,7 @@ const world = {
       .map(({ properties: p }) =>
         feature('country', 'Point', [+(+p.LABEL_X).toFixed(1), +(+p.LABEL_Y).toFixed(1)], {
           name: name(`${p.ISO_A2_EH}`),
+          code: p.ISO_A2_EH,
           // The big ones first where names would run into each other.
           rank: +p.LABELRANK,
         }),

@@ -1,4 +1,5 @@
 import { pixels, slopes } from './ground';
+import { root } from './lang';
 import {
   highest,
   lengthOf,
@@ -110,7 +111,7 @@ function load(x: number, y: number, bare: boolean, busy: () => void) {
     const twice = <T>(ask: () => Promise<T>) =>
       ask().catch(() => new Promise((r) => setTimeout(r, 1500)).then(ask));
     const square = async (turns = 8): Promise<ImageData> => {
-      const r = await fetch(new URL(`around/${key}.webp`, document.baseURI));
+      const r = await fetch(root(`around/${key}.webp`));
       if (r.status !== 503 || !turns) return pixels(r);
       // A crowd. Not all of it back at the same moment.
       busy();

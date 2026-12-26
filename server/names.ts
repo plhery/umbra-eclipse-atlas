@@ -1,6 +1,7 @@
 // Our own search: every town, street, house number, hotel and beach along one path, in one SQLite file.
 // data/names.ts makes that file from OpenStreetMap names; here it is only read.
 import { DatabaseSync, type StatementSync } from 'node:sqlite';
+import { CALLED } from '../src/lang/list.ts';
 
 export type Found = {
   id: string;
@@ -56,7 +57,17 @@ type Row = {
   lon: number;
   box: string | null;
   weight: number;
+  /** The number of a house, found in its street. */
+  door?: string;
+  /** Its country. Files from before the site spoke more than English have it in `more`. */
+  land?: string;
+  /** What it is called and where it is in the languages that say it otherwise: {"es":["Tánger","Rue de Fès 3, Tánger"]}. */
+  said?: string | null;
 };
+type Said = Record<string, [name: string, more: string]>;
+const said = (r: Row): Said => (r.said ? JSON.parse(r.said) : {});
+/** Everything it is called. */
+const called = (r: Row) => [r.name, ...Object.values(said(r)).map(([name]) => name)].map(plain);
 /** Places looked at before choosing the best: they come most important first. */
 const MANY = 1500;
 /** What a town weighs, at least. Streets, hotels and hamlets weigh less. */
@@ -64,10 +75,12 @@ const TOWN = 0.45;
 const NUMBER = /^\d{1,4}\p{L}?$/u;
 /** What people add to a name that the map may leave out, or say in another language. */
 const KINDS = new Set(
-  'hotel hostal hostel resort riad pension parador apartment apartments apartamento apartamentos airbnb spa beach playa plage the in at near de del la el los las le les di فندق شاطي'.split(
+  'hotel hostal hostel resort riad pension parador apartment apartments apartamento apartamentos airbnb spa beach playa plage praia pousada auberge gite camping the in at near de del la el los las le les di do da dos das em du des a au aux فندق شاطي منتجع مخيم شقه نزل'.split(
     ' ',
   ),
 );
+/** An Arabic word without its article. */
+export const bareOf = (word: string) => (/^ال.{3}/.test(word) ? word.slice(2) : word);
 const bare = (words: string[]) => words.filter((w) => !KINDS.has(w));
 
 export class Names {
@@ -92,7 +105,11 @@ export class Names {
   /** All words must be there, one of them at least in the name; the last one may still be being typed. */
   private rows(words: string[]) {
     if (!words.length) return [];
-    const each = words.map((w, i) => `"${w}"${i === words.length - 1 && w.length > 1 ? '*' : ''}`);
+    const each = words.map((w, i) => {
+      const end = i === words.length - 1 && w.length > 1 ? '*' : '';
+      // With the article or without it.
+      return bareOf(w) === w ? `"${w}"${end}` : `("${w}"${end} OR "${bareOf(w)}"${end})`;
+    });
     return this.match.all(`(name : (${each.join(' OR ')})) AND ${each.join(' AND ')}`) as unknown as Row[];
   }
   /** The known word most like one nobody ever wrote. */
@@ -114,7 +131,7 @@ export class Names {
     return best.w;
   }
 
-  find(asked: string, near: { lat: number; lon: number }, limit = 8): Found[] {
+  find(asked: string, near: { lat: number; lon: number }, lang = 'en', limit = 8): Found[] {
     let words = plain(asked).split(' ').filter(Boolean).slice(0, 10);
     let found = this.look(words, near);
     const loose = !found.length;
@@ -133,8 +150,15 @@ export class Names {
       found = words
         .flatMap((_, i) => this.look(words.toSpliced(i, 1), near))
         .sort((a, b) => b.score - a.score);
+    const lands = new Intl.DisplayNames(lang, { type: 'region' });
     const seen = new Set<string>();
     return found
+      .map((r) => {
+        const [name, more] = said(r)[lang] ?? [r.name, r.more];
+        const land = r.land && (CALLED[`${lang} ${r.land}`] ?? lands.of(r.land));
+        const all = [more, land !== name && land].filter(Boolean).join(lang === 'ar' ? '، ' : ', ');
+        return { ...r, name: name + (r.door ?? ''), more: all };
+      })
       .filter(({ name, more }) => !seen.has(name + more) && seen.add(name + more))
       .slice(0, limit)
       .map(({ osm, lat, lon, name, more, box }) => ({
@@ -152,13 +176,13 @@ export class Names {
   private town(words: string[]) {
     for (let n = Math.min(3, words.length - 1); n > 0; n--)
       for (const some of [words.slice(-n), words.slice(0, n)]) {
-        const said = some.join(' ');
+        const words = some.join(' ');
         const rows = this.named.all(
           `name : (${some.map((w) => `"${w}"`).join(' AND ')})`,
         ) as unknown as Row[];
         // Tanger for Tangier, Louxor for Luxor.
-        const close = said.length > 4 ? 2 : 0;
-        const town = rows.find((r) => r.weight >= TOWN && apart(plain(r.name), said) <= close);
+        const close = words.length > 4 ? 2 : 0;
+        const town = rows.find((r) => r.weight >= TOWN && called(r).some((n) => apart(n, words) <= close));
         if (town) return town;
       }
   }
@@ -180,18 +204,18 @@ export class Names {
         .slice(0, 60);
       for (const r of some) {
         const door = this.house.get(r.id, number) as { lat: number; lon: number; osm: string } | undefined;
-        if (door) all.push({ ...r, ...door, name: `${r.name} ${number}`, box: null, score: r.score + 2 });
+        if (door) all.push({ ...r, ...door, door: ` ${number}`, box: null, score: r.score + 2 });
       }
       // Nobody mapped that door: the street is the next best thing.
       if (!all.length) all.push(...some);
     }
     return all.sort((a, b) => b.score - a.score);
   }
-  private score(r: Row, said: string, near: { lat: number; lon: number }) {
-    const name = plain(r.name);
+  private score(r: Row, asked: string, near: { lat: number; lon: number }) {
+    const names = called(r);
     return (
       r.weight * 1.5 +
-      (name === said ? 1 : name.startsWith(said) || said.startsWith(name) ? 0.5 : 0) +
+      (names.includes(asked) ? 1 : names.some((n) => n.startsWith(asked) || asked.startsWith(n)) ? 0.5 : 0) +
       0.6 * Math.exp(-far(near.lat, near.lon, r.lat, r.lon) / 150)
     );
   }

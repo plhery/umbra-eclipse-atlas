@@ -1,5 +1,6 @@
-import type { FunctionComponent } from 'preact';
+import type { ComponentChildren, FunctionComponent } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { rtl } from './lang';
 
 /** One place to go: a town, or a spot around it. */
 export type Card = {
@@ -13,7 +14,7 @@ export type Card = {
 };
 type Props = {
   title: string;
-  aside: string;
+  aside: ComponentChildren;
   /** Under the minutes: "dark", or "ring". */
   word: string;
   cards: Card[];
@@ -38,7 +39,10 @@ export function Strip({ title, aside, word, cards, on, onLook, onPick }: Props) 
   useEffect(() => {
     if (on < 0 || on === mine.current || span() < 4) return;
     mine.current = on;
-    row.current!.scrollTo({ left: (on / (cards.length - 1)) * span(), behavior: 'smooth' });
+    row.current!.scrollTo({
+      left: (on / (cards.length - 1)) * span() * (rtl ? -1 : 1),
+      behavior: 'smooth',
+    });
   }, [on]);
 
   return (
@@ -54,7 +58,7 @@ export function Strip({ title, aside, word, cards, on, onLook, onPick }: Props) 
           clearTimeout(still.current);
           still.current = window.setTimeout(() => {
             if (!row.current || span() < 4) return;
-            mine.current = Math.round((row.current.scrollLeft / span()) * (cards.length - 1));
+            mine.current = Math.round((Math.abs(row.current.scrollLeft) / span()) * (cards.length - 1));
             onLook(mine.current);
           }, 90);
         }}
@@ -69,7 +73,7 @@ export function Strip({ title, aside, word, cards, on, onLook, onPick }: Props) 
             >
               {Icon && <Icon />}
               <span>
-                {name}
+                <bdi>{name}</bdi>
                 {more && <small>{more}</small>}
               </span>
               <b class="dark">

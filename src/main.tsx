@@ -2,8 +2,15 @@ import '@fontsource-variable/familjen-grotesk';
 import { render } from 'preact';
 import { App } from './app';
 import { visit } from './count';
+import { LANGS, root, speak } from './lang';
 import './style.css';
 
-render(<App />, document.getElementById('app')!);
-visit();
-if (import.meta.env.PROD) navigator.serviceWorker?.register('./sw.js').catch(() => {});
+const { lang } = document.documentElement;
+speak(LANGS.find((l) => l.tag === lang)?.code ?? 'en', navigator.languages)
+  // Better in English than not at all.
+  .catch(() => speak('en'))
+  .then(() => {
+    render(<App />, document.getElementById('app')!);
+    visit();
+  });
+if (import.meta.env.PROD) navigator.serviceWorker?.register(root('sw.js')).catch(() => {});

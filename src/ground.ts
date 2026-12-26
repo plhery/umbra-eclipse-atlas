@@ -1,4 +1,5 @@
 import { turn } from './geo';
+import { root } from './lang';
 import { squareAt } from './tiles';
 
 const RAD = Math.PI / 180;
@@ -14,7 +15,7 @@ function heights(zoom: number, x: number, y: number) {
   const key = `${zoom}/${((x % n) + n) % n}/${y}`;
   let tile = kept.get(key);
   if (!tile) {
-    tile = read(new URL(`hills/${key}.png`, document.baseURI));
+    tile = read(root(`hills/${key}.png`));
     tile.catch(() => kept.delete(key));
     kept.set(key, tile);
     if (kept.size > 80) kept.delete(kept.keys().next().value!);

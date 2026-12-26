@@ -1,6 +1,7 @@
 // The ground around you from above, turned so that the Sun is ahead.
 import { HOUSE, TREE, type Around } from './around';
 import { inFront, shaded } from './judge';
+import { L, rtl } from './lang';
 import type { Photos } from './photo';
 import { clamp, cross, fit, INK, PAPER, RAD, type Scene } from './scene';
 import { photographed, USE } from './tiles';
@@ -186,11 +187,12 @@ export function drawFloor(
   c.stroke();
 
   // How far is far.
-  c.font = "600 15px 'Familjen Grotesk Variable', sans-serif";
-  c.textAlign = 'left';
+  c.font = "600 15px 'Familjen Grotesk Variable', 'Readex Pro Variable', sans-serif";
+  c.textAlign = rtl ? 'right' : 'left';
   c.textBaseline = 'middle';
   const bar = BARS.find((m) => m * z > 44) ?? 50000;
-  const says = bar < 1000 ? `${bar} m` : `${bar / 1000} km`;
+  const says = bar < 1000 ? `${bar} ${L.units.m}` : `${bar / 1000} ${L.units.km}`;
+  const [at, upto] = rtl ? [w - 18, w - 18 - bar * z] : [18, 18 + bar * z];
   const [ink, rim] = ground < 0.5 ? [INK, '#fff9eecc'] : [PAPER, '#221a3a99'];
   c.lineJoin = 'round';
   for (const [color, more] of [
@@ -200,10 +202,10 @@ export function drawFloor(
     c.fillStyle = c.strokeStyle = color;
     c.lineWidth = 3 + more;
     c.beginPath();
-    c.moveTo(18, 38);
-    c.lineTo(18 + bar * z, 38);
+    c.moveTo(at, 38);
+    c.lineTo(upto, 38);
     c.stroke();
-    if (more) c.strokeText(says, 18, 23);
-    else c.fillText(says, 18, 23);
+    if (more) c.strokeText(says, at, 23);
+    else c.fillText(says, at, 23);
   }
 }

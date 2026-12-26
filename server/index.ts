@@ -4,6 +4,7 @@ import { createServer, type ServerResponse } from 'node:http';
 import { extname, join, normalize } from 'node:path';
 import { promisify } from 'node:util';
 import { brotliCompress, constants, gzip as gzipped } from 'node:zlib';
+import { LANGS } from '../src/lang/list.ts';
 import { WORLD, ZOOM } from '../src/tiles.ts';
 import { copies, matters } from './copy.ts';
 import { hands } from './hands.ts';
@@ -17,7 +18,7 @@ const CACHE = process.env.CACHE_DIR ?? join(import.meta.dirname, '../.cache');
 const SITE = process.env.SITE_DIR ?? join(import.meta.dirname, '../dist');
 /** Squares lined up with a photo are not the same ones. */
 const VERSION = `v10${WORLD ? '-photo' : ''}`;
-/** Where the site lives, for the picture under a shared link: only a whole address will do there. */
+/** Where the site lives, for the picture under a shared link and the other languages: only a whole address will do there. */
 const HOME = process.env.SITE_URL?.replace(/\/$/, '');
 /** A try-out that search engines should leave alone. */
 const HIDDEN = process.env.NOINDEX === '1';
@@ -84,13 +85,19 @@ const TYPES: Record<string, string> = {
 };
 /** The site itself, squeezed once and kept: it is small. */
 const site = remember(80, async (path) => {
-  const full = join(SITE, normalize(path === '/' ? '/index.html' : path));
+  const full = join(SITE, normalize(path.replace(/\/$/, '/index.html')));
   const found = full.startsWith(SITE) && (await stat(full).catch(() => null));
   if (!found || !found.isFile()) return null;
   const type = TYPES[extname(full)] ?? 'application/octet-stream';
   let plain = await readFile(full);
-  if (HOME && full.endsWith('/index.html'))
-    plain = Buffer.from(plain.toString().replace(/(content|canonical" href)="\.\//g, `$1="${HOME}/`));
+  if (HOME && full.endsWith('.html')) {
+    const whole = (_: string, before: string, to: string) => `${before}${new URL(to, HOME + path)}"`;
+    plain = Buffer.from(
+      plain
+        .toString()
+        .replace(/(<(?:meta [^>]*content|link rel="(?:canonical|alternate)"[^>]* href)=")(\.[^"]*)"/g, whole),
+    );
+  }
   const packs = /text|json|svg/.test(type) && plain.length > 1000;
   const squeezed = (how: 'br' | 'gzip') =>
     how === 'br'
@@ -141,12 +148,15 @@ createServer(async (req, res) => {
       const words = query.get('q') ?? '';
       if (words.trim().length < 3) return void res.writeHead(400).end();
       if (!maySearch(visitor(req))) throw new Busy();
+      const lang = LANGS.find((l) => l.code === query.get('lang'))?.code;
       const near = { lat: Number(query.get('lat')) || 0, lon: Number(query.get('lon')) || 0 };
       const copy = copies.find((c) => c.eclipse.date === query.get('on'));
       if (!copy) return void res.writeHead(404).end();
       res.writeHead(200, { 'content-type': TYPES['.json'], 'cache-control': 'private, max-age=86400' });
-      return void res.end(JSON.stringify(copy.names.find(words.slice(0, 120), near)));
+      return void res.end(JSON.stringify(copy.names.find(words.slice(0, 120), near, lang)));
     }
+    const folder = LANGS.find((l) => l.path && path === `/${l.path.slice(0, -1)}`);
+    if (folder) return void res.writeHead(301, { location: folder.path }).end();
     const [, hz, hx, hy] = (/^\/hills\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(path) ?? []).map(Number);
     const far = hx < 2 ** hz && hy < 2 ** hz && hz <= 15;
     if (!x && !far) return await file(path, String(req.headers['accept-encoding'] ?? ''), res);

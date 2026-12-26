@@ -102,10 +102,10 @@ for (const [theme, zoom] of Object.entries(THEMES) as [Theme, number][]) {
   };
   console.log(theme, JSON.stringify(files[theme]));
 }
-const names = new Names(join(folder, 'names.db'));
+const names = new Names(join(folder, 'search.db'));
 if (!names.find('hotel', { lat: eclipse.top[0], lon: eclipse.top[1] }).length)
   wrong.push('names: no hotel at all');
-files.names = await sum(join(folder, 'names.db'));
+files.names = await sum(join(folder, 'search.db'));
 console.log('names', JSON.stringify(files.names));
 if (wrong.length) throw new Error(wrong.join('\n'));
 const from = readdirSync(notes)

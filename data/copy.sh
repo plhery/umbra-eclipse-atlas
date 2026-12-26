@@ -97,6 +97,8 @@ for where in "$@"; do
   step "${where##*/}" ours data/fetch.ts "$dumps/$where/$name" "/work/raw/$name"
   files+=("/work/raw/$name")
 done
-step names ours data/names.ts "$date" "/work/$date/names.db" "${files[@]}"
+# Only the lines along the path: 200 to 300 MB instead of gigabytes, worth keeping for the next language.
+step narrow ours data/narrow.ts "$date" "/work/raw/$date.jsonl.zst" "${files[@]}"
+step names ours data/names.ts "$date" "/work/$date/search.db" "/work/raw/$date.jsonl.zst"
 step seal ours data/seal.ts "$date" "$release" "/work/$date" /work/raw
 say "whole: $out"

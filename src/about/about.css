@@ -1,9 +1,11 @@
 @import '@fontsource-variable/familjen-grotesk';
+@import '@fontsource-variable/readex-pro';
 :root {
   color: #221a3a;
   background: #fff9ee;
   font:
     500 17px/1.5 'Familjen Grotesk Variable',
+    'Readex Pro Variable',
     system-ui,
     sans-serif;
   -webkit-text-size-adjust: 100%;
@@ -29,6 +31,15 @@ h2 {
 p {
   margin: 10px 0 0;
 }
+/* The other languages. */
+.tongues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.tongues > * {
+  padding-block: 6px;
+}
 ul {
   margin: 10px 0 0;
   padding: 0;
@@ -44,4 +55,8 @@ a {
 :focus-visible {
   outline: 3px solid #ffb84d;
   outline-offset: 2px;
+}
+[dir='rtl'] h1 {
+  line-height: 1.35;
+  letter-spacing: 0;
 }

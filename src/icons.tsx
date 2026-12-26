@@ -30,6 +30,12 @@ export const Minus = icon('M5 12h14');
 export const Back = icon('M14.5 5 7.5 12l7 7');
 export const Share = icon('M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V20h14v-7.5');
 export const Home = icon('M3 11.5 12 4l9 7.5M6 10v10h12V10M10.5 20v-5h3v5');
+export const Globe = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c-5.3 5.5-5.3 12.5 0 18M12 3c5.3 5.5 5.3 12.5 0 18" />
+  </Icon>
+);
 export const Sun = () => (
   <Icon>
     <circle cx="12" cy="12" r="4.5" />

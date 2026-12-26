@@ -2,7 +2,10 @@ import { km, turn } from './geo.ts';
 
 export type Place = {
   id: number;
+  /** In addresses, and in English. */
   name: string;
+  /** On the page, in the reader's language. */
+  called: string;
   lat: number;
   lon: number;
   /** ISO country code. */
@@ -23,13 +26,19 @@ export type Packed = {
   people: number[];
 };
 
+/** Names in another language, where they differ from the English ones: of towns by number, of places to stand by name. */
+export type Said = { towns: Record<number, string>; stands: Record<string, string> };
+
+/** One spelling for everybody: no capitals, no accents, no vowel marks. */
 export const fold = (s: string) =>
   s
     .normalize('NFD')
-    .replace(/[\u0300-\u036f‘’'`]/g, '')
+    .replace(/[\p{M}\u0640‘’'`]/gu, '')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
-    .toLowerCase();
+    .toLowerCase()
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه');
 
 const CELL = 2;
 const cell = (lat: number, lon: number) =>
@@ -40,18 +49,19 @@ export class Atlas {
   readonly places: Place[];
   private cells = new Map<string, Place[]>();
 
-  constructor(p: Packed) {
+  constructor(p: Packed, said: Said['towns'] = {}) {
     this.places = p.names.split('\n').map((line, id) => {
       const [name, also = ''] = line.split('|');
       return {
         id,
         name,
+        called: said[id]?.split('|')[0] || name,
         lat: p.lat[id] / 1000,
         lon: p.lon[id] / 1000,
         country: p.countries.slice(id * 2, id * 2 + 2),
         zone: p.zones[p.zone[id]],
         people: p.people[id],
-        search: ` ${fold(name)} ${fold(also)}`,
+        search: ` ${fold(name)} ${fold(also)}${said[id] ? ` ${fold(said[id])}` : ''}`,
       };
     });
     for (const place of this.places) {
@@ -135,4 +145,12 @@ export class Atlas {
   }
 }
 
-export const loadAtlas = async () => new Atlas((await import('./data/places.json')).default as Packed);
+export async function loadAtlas(code = 'en') {
+  const said = import.meta.glob<{ default: Said }>('./data/said/*.json');
+  const [towns, other] = await Promise.all([
+    import('./data/places.json'),
+    // In English rather than not at all.
+    said[`./data/said/${code}.json`]?.().catch(() => null),
+  ]);
+  return new Atlas(towns.default as Packed, other?.default.towns);
+}

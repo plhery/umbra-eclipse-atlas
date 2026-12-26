@@ -89,7 +89,7 @@ describe('our own search', () => {
         address_type: 'city',
         importance: 0.5,
         name: { name: 'Tarifa' },
-        address: { state: 'Andalucía' },
+        address: { state: 'Andalucía', 'state:en': 'Andalusia' },
         bbox: [-5.8, 36.1, -5.5, 36],
       }),
       place(36.013, -5.605, {
@@ -129,7 +129,7 @@ describe('our own search', () => {
     ];
     const dump = join(dir, 'some.jsonl.zst');
     writeFileSync(dump, zstdCompressSync(lines.map((l) => JSON.stringify(l)).join('\n')));
-    const out = join(dir, 'names.db');
+    const out = join(dir, 'search.db');
     execFileSync(process.execPath, ['data/names.ts', eclipse.date, out, dump], { stdio: 'pipe' });
     names = new Names(out);
   });
@@ -163,6 +163,20 @@ describe('our own search', () => {
   it('in any language, shown in letters most people read', () => {
     for (const words of ['luxor', 'louxor', 'الأقصر', 'الاقصر', 'luxor egypt'])
       expect(first(words)?.name).toBe('Luxor');
+  });
+  it('in the words of whoever asks, with or without the article', () => {
+    const said = (words: string, lang: string) => names.find(words, near, lang)[0];
+    expect(said('luxor', 'fr')).toMatchObject({ name: 'Louxor', more: 'Égypte' });
+    expect(said('luxor', 'ar')).toMatchObject({ name: 'الأقصر', more: 'مصر' });
+    expect(said('اقصر', 'ar')?.name).toBe('الأقصر');
+    // Nobody wrote it down in Portuguese.
+    expect(said('luxor', 'pt')).toMatchObject({ name: 'Luxor', more: 'Egito' });
+    expect(said('tarifa', 'pt')).toMatchObject({ name: 'Tarifa', more: 'Andalucía, Espanha' });
+    expect(said('tarifa', 'en')).toMatchObject({ name: 'Tarifa', more: 'Andalusia, Spain' });
+    expect(said('salado 12', 'es')).toMatchObject({
+      name: 'Calle Batalla del Salado 12',
+      more: 'Tarifa, España',
+    });
   });
   it('leaves out what is far from the path, and says nothing when there is nothing', () => {
     expect(names.find('hotel madrid', near)).toEqual([]);

@@ -6,6 +6,7 @@ import { mapmaker } from './chart';
 import { count } from './count';
 import { coverage, localEclipse, pathMargin, type Coming } from './eclipse';
 import { km, turn } from './geo';
+import { code, L, root, rtl } from './lang';
 import { mapped } from './mapped';
 import { RAD } from './scene';
 import { goodTowns } from './good';
@@ -15,7 +16,8 @@ import { fold, type Atlas, type Place } from './places';
 import { loadSkies, type Skies } from './skies';
 import { standsAround, standsOf, type Kind, type Stand } from './stands';
 import { Strip, type Card } from './strip';
-import { country, day, distance, lasting, outlook } from './words';
+import { Tongues } from './tongues';
+import { country, distance, lasting, outlook, shortDay } from './words';
 
 export type At = { lat: number; lon: number; name?: string; snap?: boolean };
 type Hit = At & {
@@ -33,15 +35,14 @@ type Hit = At & {
 /** Close enough to point at one street. */
 const CLOSE = 13;
 
-const NOTHING = 'No eclipse';
 /** What a place gets, next to its name. 99% is not nearly dark, so nobody reads it here. */
 function hit(eclipse: Coming, p: Omit<Hit, 'gets' | 'dark'>): Hit {
   const l = localEclipse(eclipse, p.lat, p.lon);
-  const light = l.cover < 0.005 ? NOTHING : eclipse.kind === 'ring' ? 'No ring' : 'Stays light';
+  const light = l.cover < 0.005 ? L.none : L.light(eclipse.kind === 'ring');
   return { ...p, gets: l.dark ? lasting(l.dark, eclipse) : light, dark: l.dark > 0 };
 }
 const ofTown = (eclipse: Coming, town: Place) => {
-  const { id, lat, lon, name, country: c } = town;
+  const { id, lat, lon, called: name, country: c } = town;
   return hit(eclipse, { key: `t${id}`, lat, lon, name, more: country(c), town });
 };
 /** Towns are known here, at once and without asking anybody. */
@@ -49,15 +50,16 @@ const towns = (atlas: Atlas, eclipse: Coming, words: string) =>
   atlas.search(words, 6).map((town) => ofTown(eclipse, town));
 /** The very town that was typed, then the ones it gets dark in, and none from the other side of the world. */
 const best = (hits: Hit[], words: string) => {
-  const some = hits.filter((h) => h.gets !== NOTHING);
-  const rank = (h: Hit) => 2 * +(!!h.town && fold(h.name) === fold(words)) + +h.dark;
+  const some = hits.filter((h) => h.gets !== L.none);
+  const rank = (h: Hit) =>
+    2 * +(!!h.town && [h.name, h.town.name].some((n) => fold(n) === fold(words))) + +h.dark;
   return (some.length ? some : hits).sort((a, b) => rank(b) - rank(a)).slice(0, 8);
 };
 /** Someone who types no more than "beach" wants a good one: those we checked, the longest dark under a clear sky. */
 const KIND: [RegExp, Kind][] = [
-  [/^(the )?(beach(es)?|plages?|playas?|strand|spiaggia|praia)$/, 'beach'],
-  [/^(camp(ing|sites?)?|campings)$/, 'camp'],
-  [/^(view(s|points?)?|mirador(es)?)$/, 'view'],
+  [/^(the )?(beach(es)?|plages?|playas?|praias?|strand|spiaggia|(ال)?(شاطي|شواطي))$/, 'beach'],
+  [/^(camp(ing|sites?)?|campings|acampar|(ال)?(مخيم|تخييم))$/, 'camp'],
+  [/^(view(s|points?)?|mirador(es)?|mirantes?|points? de vue|مطل)$/, 'view'],
 ];
 async function kinds(words: string, atlas: Atlas, eclipse: Coming, skies: Skies | null): Promise<Hit[]> {
   const kind = KIND.find(([test]) => test.test(fold(words)))?.[1];
@@ -72,17 +74,16 @@ async function kinds(words: string, atlas: Atlas, eclipse: Coming, skies: Skies 
     .filter((s) => !near.has(s.town) && near.add(s.town))
     .slice(0, 8)
     .map(({ town, name, lat, lon }) => {
-      const { name: by, country: c } = atlas.places[town];
-      const more = [...new Set([by, country(c)])].join(', ');
+      const { called: by, country: c } = atlas.places[town];
+      const more = [...new Set([by, country(c)])].join(L.comma);
       return hit(eclipse, { key: `s${lat},${lon}`, lat, lon, name, more });
     });
 }
 /** Any address, hotel or beach. */
 async function find(words: string, near: { lat: number; lon: number }, eclipse: Coming, signal: AbortSignal) {
-  const url = new URL('find', document.baseURI);
-  url.search = String(
-    new URLSearchParams({ q: words, lat: near.lat.toFixed(0), lon: near.lon.toFixed(0), on: eclipse.date }),
-  );
+  const url = root('find');
+  const [lat, lon] = [near.lat.toFixed(0), near.lon.toFixed(0)];
+  url.search = String(new URLSearchParams({ q: words, lat, lon, on: eclipse.date, lang: code }));
   const r = await fetch(url, { signal });
   if (!r.ok) throw new Error(`${r.status}`);
   const found = (await r.json()) as (At & { id: string } & Pick<Hit, 'name' | 'more' | 'box' | 'loose'>)[];
@@ -159,8 +160,11 @@ type Props = {
 const homeOf = (atlas: Atlas) => atlas.fromZone(Intl.DateTimeFormat().resolvedOptions().timeZone);
 const wide = () => innerWidth >= 760;
 /** Room for the panel and the strip around whatever has to be seen. */
-const room = () =>
-  wide() ? { top: 60, bottom: 60, left: 490, right: 60 } : { top: 195, bottom: 175, left: 45, right: 45 };
+const room = () => {
+  if (!wide()) return { top: 195, bottom: 175, left: 45, right: 45 };
+  const [left, right] = rtl ? [60, 490] : [490, 60];
+  return { top: 60, bottom: 60, left, right };
+};
 const around = (all: { lat: number; lon: number }[]): LngLatBoundsLike => [
   [Math.min(...all.map((p) => p.lon)), Math.min(...all.map((p) => p.lat))],
   [Math.max(...all.map((p) => p.lon)), Math.max(...all.map((p) => p.lat))],
@@ -207,7 +211,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
         ? (spots ?? []).map((s) => ({
             key: `${s.lat},${s.lon}`,
             name: s.name,
-            more: `${distance(s.far)} from centre`,
+            more: L.centre(distance(s.far)),
             gets: lasting(s.dark, eclipse),
             lat: s.lat,
             lon: s.lon,
@@ -215,8 +219,8 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
           }))
         : good.map(({ place, dark, clear }) => ({
             key: `${place.id}`,
-            name: place.name,
-            more: [country(place.country), outlook(clear).toLowerCase()].filter(Boolean).join(', '),
+            name: place.called,
+            more: [country(place.country), outlook(clear).toLowerCase()].filter(Boolean).join(L.comma),
             gets: lasting(dark, eclipse),
             lat: place.lat,
             lon: place.lon,
@@ -263,7 +267,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
           }));
       m.touchZoomRotate.disableRotation();
       m.keyboard.disableRotation();
-      m.addControl(new AttributionControl({ compact: true }), 'bottom-right');
+      m.addControl(new AttributionControl({ compact: true }), rtl ? 'bottom-left' : 'bottom-right');
       // Read once, then out of the way: one tap opens it again.
       setTimeout(() => {
         const by = box.current?.querySelector('.maplibregl-ctrl-attrib');
@@ -312,7 +316,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
           return lat > s - by && lat < n + by && off < e - w + 2 * by;
         };
         // Towns in the dark with their minutes. For the cities around, the bitten Sun says it: a percentage reads as a chance.
-        const plain = ring ? 'no ring' : 'stays light';
+        const plain = L.light(ring).toLowerCase();
         const features = atlas.places.flatMap((p) => {
           const big = p.people > 250000;
           if (!close(p.lat, p.lon, big ? 14 : 0)) return [];
@@ -325,7 +329,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
               type: 'Feature' as const,
               properties: {
                 id: p.id,
-                name: p.name,
+                name: p.called,
                 gets: l.dark ? `\n${lasting(l.dark, eclipse)}` : l.cover > 0.9 ? `\n${plain}` : '',
                 dark: l.dark > 0,
                 // All of it gone is for the path alone: a crescent has to stay in sight.
@@ -345,7 +349,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
         setReady(true);
         if (!at && !town) m.once('idle', () => sweep(m, eclipse, line));
       });
-    })().catch(() => setNote('The map won’t open here. Type a place instead.'));
+    })().catch(() => setNote(L.noMap));
     return () => {
       gone = true;
       made?.remove();
@@ -464,10 +468,9 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
           const city = all.length ? null : atlas?.within(words);
           if (city) all.push(ofTown(eclipse, city));
           setHits(best(all, words));
-          setNote(all.length ? '' : 'Nothing by that name. Try the town.');
+          setNote(all.length ? '' : L.nothing);
         },
-        () =>
-          !stop.signal.aborted && !known.length && setNote('Search is not answering. Tap the map instead.'),
+        () => !stop.signal.aborted && !known.length && setNote(L.silent),
       );
     }, 450);
     return () => {
@@ -476,8 +479,8 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
     };
   }, [query, eclipse, atlas]);
 
-  const word = eclipse.kind === 'ring' ? 'ring' : 'dark';
-  const asks = mapped(eclipse) ? 'Hotel, beach, address' : 'Town';
+  const word = L.word(eclipse.kind === 'ring');
+  const asks = mapped(eclipse) ? L.hotel : L.town;
   const pick = (h: Hit) => {
     if (h.loose) count('other name');
     if (h.box && map.current) {
@@ -489,13 +492,13 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
     else onGo(h);
   };
   const locate = () => {
-    setNote('Looking…');
+    setNote(L.looking);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setNote('');
         onGo({ lat: coords.latitude, lon: coords.longitude });
       },
-      () => setNote('Your phone won’t say. Type it instead.'),
+      () => setNote(L.shy),
       { timeout: 10000, maximumAge: 60000, enableHighAccuracy: true },
     );
   };
@@ -508,7 +511,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
           {(town || near) && (
             <button
               class="back"
-              aria-label="All of it"
+              aria-label={L.whole}
               onClick={() => {
                 onTown(null);
                 out();
@@ -517,10 +520,10 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
               <Back />
             </button>
           )}
-          <h1>{near ? 'Tap your spot' : (town?.name ?? 'Will you see the eclipse?')}</h1>
+          <h1>{near ? L.tap : (town?.called ?? L.ask)}</h1>
           <button class="date" onClick={onDates}>
             <i class={eclipse.kind} />
-            {day(eclipse.label)}
+            {shortDay(eclipse.date)}
             <Down />
           </button>
         </header>
@@ -548,14 +551,14 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
           {query ? (
             <button
               type="button"
-              aria-label="Clear"
+              aria-label={L.clear}
               onClick={() => (setQuery(''), setNote(''), field.current?.focus())}
             >
               <Close />
             </button>
           ) : (
             'geolocation' in navigator && (
-              <button type="button" aria-label="Where I am" title="Where I am" onClick={locate}>
+              <button type="button" aria-label={L.here} title={L.here} onClick={locate}>
                 <Aim />
               </button>
             )
@@ -567,7 +570,7 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
               <li key={h.key}>
                 <button onClick={() => pick(h)}>
                   <span>
-                    {h.name}
+                    <bdi>{h.name}</bdi>
                     <small>{h.more}</small>
                   </span>
                   <b class={h.dark ? 'dark' : ''}>
@@ -586,8 +589,8 @@ export function Where({ atlas, eclipse, at, town, calm, onGo, onTown, onDates }:
         )}
         {!near && !query && !!cards.length && (
           <Strip
-            title={town ? 'Nothing in the way' : 'Best seats'}
-            aside={town && skies ? outlook(skies.clear(town.lat, town.lon)) : ''}
+            title={town ? L.free : L.seats}
+            aside={!town ? <Tongues /> : skies && outlook(skies.clear(town.lat, town.lon))}
             word={word}
             cards={cards}
             on={on}
