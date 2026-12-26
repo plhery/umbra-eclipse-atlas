@@ -36,6 +36,49 @@ export function line(atOnce: number, longest: number) {
 }
 export class Busy extends Error {}
 
+/**
+ * Keeps what may be wanted again, of all kinds together, under so many bytes: what nobody asked for the longest goes
+ * first. By weight and not by number, for one piece of map is a hundred times another. Whoever asks for something that
+ * is still on its way waits for the same one.
+ */
+export function shelf(most: number) {
+  type Thing = { it: Promise<unknown>; bytes: number };
+  const kept = new Map<string, Thing>();
+  let all = 0;
+  const drop = (name: string) => {
+    all -= kept.get(name)?.bytes ?? 0;
+    kept.delete(name);
+  };
+  const keep =
+    <T>(kind: string, make: (key: string) => Promise<T>, weigh: (it: T) => number) =>
+    (key: string) => {
+      const name = `${kind} ${key}`;
+      const had = kept.get(name);
+      if (had) {
+        kept.delete(name);
+        kept.set(name, had);
+        return had.it as Promise<T>;
+      }
+      const it = make(key);
+      const thing: Thing = { it, bytes: 0 };
+      kept.set(name, thing);
+      it.then(
+        (made) => {
+          // Nothing weighs nothing: its name and its place count too.
+          thing.bytes = weigh(made) + 500;
+          all += thing.bytes;
+          for (const [old, { bytes }] of kept) {
+            if (all <= most) break;
+            if (bytes) drop(old);
+          }
+        },
+        () => drop(name),
+      );
+      return it;
+    };
+  return Object.assign(keep, { weight: () => all });
+}
+
 /** Everybody may do a lot at once, then so much per second. */
 export function allowance(most: number, perSecond: number, now = Date.now) {
   const left = new Map<string, { n: number; at: number }>();

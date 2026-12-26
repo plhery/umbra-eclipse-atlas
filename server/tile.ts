@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
 import { Atlas, type Packed } from '../src/places.ts';
 import { inSpain, packTree, packWall, photographed, SIDE, USE, ZOOM } from '../src/tiles.ts';
-import { base, buildings, features, greenery, remember, roads, seen, trees } from './sources.ts';
+import { base, buildings, features, greenery, keep, remember, roads, seen, trees } from './sources.ts';
 
 const RAD = Math.PI / 180;
+// No picture is ever made twice: nothing to keep for the next time.
+sharp.cache(false);
 
 /** How a building's height is known, best first. */
 const KNOWN = { told: 0, google: 1, small: 2, guess: 3 };
@@ -179,10 +181,14 @@ async function treesAround(x0: number, y0: number, w: number, h: number) {
 }
 
 /** What is green on the photo, by metre or so, four squares wide and high. */
-const greens = remember(8, async (key) => {
-  const [x, y] = key.split('/').map(Number);
-  return greenery(x * 4, y * 4, inSpain(north(y + 0.5, 15), west(x + 0.5, 15)));
-});
+const greens = keep(
+  'greens',
+  async (key) => {
+    const [x, y] = key.split('/').map(Number);
+    return greenery(x * 4, y * 4, inSpain(north(y + 0.5, 15), west(x + 0.5, 15)));
+  },
+  (g) => g.byteLength,
+);
 
 /**
  * The tree map and the photo were not taken from the same spot in space: trees can be metres off.

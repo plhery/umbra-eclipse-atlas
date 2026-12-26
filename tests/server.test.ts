@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from 'node:fs/promises
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { allowance, Busy, line, trim } from '../server/limits';
+import { allowance, Busy, line, shelf, trim } from '../server/limits';
 
 it('does so many things at a time and refuses a line that is too long', async () => {
   const turn = line(2, 3);
@@ -33,6 +33,57 @@ it('gives everybody their share, and lets it grow back', () => {
   expect([may('a'), may('a'), may('a'), may('a'), may('b')]).toEqual([true, true, true, false, true]);
   t = 2100;
   expect([may('a'), may('a')]).toEqual([true, false]);
+});
+it('keeps what it has at hand under a weight, whatever kind it is', async () => {
+  const keep = shelf(10000);
+  let made: string[] = [];
+  const kind = (name: string, bytes: number) =>
+    keep(
+      name,
+      async (key) => {
+        made.push(name + key);
+        return bytes;
+      },
+      (b) => b,
+    );
+  const [small, big] = [kind('small', 1000), kind('big', 5000)];
+  // Asked for twice, made once, also while it is still on its way.
+  await Promise.all([small('1'), small('1'), small('2')]);
+  await small('1');
+  expect(made).toEqual(['small1', 'small2']);
+  expect(keep.weight()).toBe(3000);
+  // The one nobody asked for the longest makes room, and no more than that.
+  await big('1');
+  await small('3');
+  await small('1');
+  made = [];
+  expect(keep.weight()).toBe(10000);
+  await big('2');
+  expect(keep.weight()).toBeLessThanOrEqual(10000);
+  await small('1');
+  await small('3');
+  expect(made).toEqual(['big2']);
+  // Many at once, and things bigger than the whole of it: still under the weight in the end.
+  await Promise.all(Array.from({ length: 200 }, (_, i) => (i % 9 ? small : big)(`many ${i}`)));
+  await kind('huge', 50000)('1');
+  expect(keep.weight()).toBeLessThanOrEqual(10000);
+});
+it('forgets what failed, and what is empty counts too', async () => {
+  const keep = shelf(10000);
+  let times = 0;
+  const once = keep(
+    'once',
+    async () => {
+      if (!times++) throw new Error('no');
+      return null;
+    },
+    () => 0,
+  );
+  await expect(once('a')).rejects.toThrow('no');
+  expect(await once('a')).toBe(null);
+  expect(times).toBe(2);
+  for (let i = 0; i < 100; i++) await once(`${i}`);
+  expect(keep.weight()).toBe(10000);
 });
 it('throws the oldest away when the folder is full', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'trim-'));

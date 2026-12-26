@@ -6,10 +6,16 @@ import { PMTiles } from 'pmtiles';
 import sharp from 'sharp';
 import { photoTile } from '../src/tiles.ts';
 import { copyOf, LIVE, type Theme } from './copy.ts';
+import { shelf } from './limits.ts';
 
 const RAD = Math.PI / 180;
 
-/** Keeps the last answers, and asks only once for what several people want at the same time. */
+/**
+ * Everything big a thread keeps to have it at hand for the squares next door: trees, heights, pieces of map, photos.
+ * One spot needs some 60 MB of it.
+ */
+export const keep = shelf(Number(process.env.KEEP_MB ?? 96) * 1e6);
+/** Keeps the last few small answers, and asks only once for what several people want at the same time. */
 export function remember<T>(size: number, make: (key: string) => Promise<T>) {
   const kept = new Map<string, Promise<T>>();
   const get = (key: string) => {
@@ -58,19 +64,23 @@ const treeSheet = remember(40, async (key) => {
 const quadkey = (z: number, x: number, y: number) =>
   Array.from({ length: z }, (_, n) => ((x >> (z - 1 - n)) & 1) + 2 * ((y >> (z - 1 - n)) & 1)).join('');
 /** Tree heights in metres, 512 squares a side: the same squares as map tiles at zoom 16. */
-export const trees = remember(120, async (key) => {
-  const [x, y] = key.split('/').map(Number);
-  const name = quadkey(10, x >> 6, y >> 6);
-  return afresh(treeSheet, name, async () => {
-    const sheet = await treeSheet(name);
-    if (!sheet) return new Uint8Array(512 * 512);
-    const [i, j] = [(x & 63) * 512, (y & 63) * 512];
-    const [band] = (await sheet.readRasters({ window: [i, j, i + 512, j + 512] })) as Uint8Array[];
-    const out = new Uint8Array(band);
-    for (let k = 0; k < out.length; k++) if (out[k] === 255) out[k] = 0;
-    return out;
-  });
-});
+export const trees = keep(
+  'trees',
+  async (key) => {
+    const [x, y] = key.split('/').map(Number);
+    const name = quadkey(10, x >> 6, y >> 6);
+    return afresh(treeSheet, name, async () => {
+      const sheet = await treeSheet(name);
+      if (!sheet) return new Uint8Array(512 * 512);
+      const [i, j] = [(x & 63) * 512, (y & 63) * 512];
+      const [band] = (await sheet.readRasters({ window: [i, j, i + 512, j + 512] })) as Uint8Array[];
+      const out = new Uint8Array(band);
+      for (let k = 0; k < out.length; k++) if (out[k] === 255) out[k] = 0;
+      return out;
+    });
+  },
+  (t) => t.byteLength,
+);
 
 // ---------------------------------------------------------------- buildings, roads, water: our own copy, cut out of Overture's tiles
 const BUCKET = 'https://overturemaps-extras-us-west-2.s3.amazonaws.com/';
@@ -95,17 +105,26 @@ const release = (() => {
   };
 })();
 const archive = remember(8, async (key) => new PMTiles(`${BUCKET}tiles/${key}.pmtiles`));
-const overture = (theme: Theme) =>
-  remember(24, async (key) => {
-    const [z, x, y] = key.split('/').map(Number);
-    const ours = copyOf(z, x, y);
-    if (!ours && !LIVE) throw new Error('no map of our own here');
-    const name = ours ? '' : `${await release()}/${theme}`;
-    const got = ours
-      ? await ours.tiles[theme].getZxy(z, x, y)
-      : await afresh(archive, name, async () => (await archive(name)).getZxy(z, x, y));
-    return got ? new VectorTile(new PbfReader(new Uint8Array(got.data))) : null;
-  });
+/** From a tenth of a megabyte in a desert to ten of them in Málaga. */
+const overture = (theme: Theme) => {
+  const tile = keep(
+    theme,
+    async (key) => {
+      const [z, x, y] = key.split('/').map(Number);
+      const ours = copyOf(z, x, y);
+      if (!ours && !LIVE) throw new Error('no map of our own here');
+      const name = ours ? '' : `${await release()}/${theme}`;
+      const got = ours
+        ? await ours.tiles[theme].getZxy(z, x, y)
+        : await afresh(archive, name, async () => (await archive(name)).getZxy(z, x, y));
+      if (!got) return null;
+      return { tile: new VectorTile(new PbfReader(new Uint8Array(got.data))), bytes: got.data.byteLength };
+    },
+    // Its names and numbers, once read, take about as much again.
+    (t) => (t?.bytes ?? 0) * 2,
+  );
+  return async (key: string) => (await tile(key))?.tile ?? null;
+};
 export const buildings = overture('buildings');
 export const roads = overture('transportation');
 export const base = overture('base');
@@ -196,16 +215,20 @@ const sheets = remember(12, async (cell): Promise<Sheet[]> => {
     }),
   );
 });
-const block = remember(80, async (key) => {
-  const [cell, n, i, j] = key.split('/');
-  const { image } = (await sheets(cell))[+n];
-  const [x, y] = [+i * 512, +j * 512];
-  const [height, there] = (await image.readRasters({
-    window: [x, y, Math.min(x + 512, image.getWidth()), Math.min(y + 512, image.getHeight())],
-    samples: [1, 2],
-  })) as Float32Array[];
-  return { height, there, wide: Math.min(512, image.getWidth() - x) };
-});
+const block = keep(
+  'heights',
+  async (key) => {
+    const [cell, n, i, j] = key.split('/');
+    const { image } = (await sheets(cell))[+n];
+    const [x, y] = [+i * 512, +j * 512];
+    const [height, there] = (await image.readRasters({
+      window: [x, y, Math.min(x + 512, image.getWidth()), Math.min(y + 512, image.getHeight())],
+      samples: [1, 2],
+    })) as Float32Array[];
+    return { height, there, wide: Math.min(512, image.getWidth() - x) };
+  },
+  (b) => b.height.byteLength + b.there.byteLength,
+);
 /**
  * What Google saw from space over a square given by three of its corners: heights, and how sure it is that
  * a building is there. Null where it did not look.

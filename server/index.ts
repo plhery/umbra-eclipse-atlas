@@ -33,6 +33,8 @@ const maySquare = allowance(90, 0.5);
 const maySearch = allowance(30, 0.5);
 const mayHills = allowance(400, 8);
 const MOST = Number(process.env.CACHE_GB ?? 20) * 1e9;
+/** Pieces of hill asked of Amazon at a time. Each is held here until it is on disk. */
+const lift = line(40, 5000);
 const tidyUp = () => trim(CACHE, MOST).catch(console.error);
 tidyUp();
 setInterval(tidyUp, 600e3).unref();
@@ -68,7 +70,7 @@ const square = (x: number, y: number, who: string) =>
 const hills = (z: number, x: number, y: number, who: string) =>
   stored(join('hills', `${z}`, `${x}`, `${y}.png`), async () => {
     if (!mayHills(who)) throw new Busy();
-    return { made: await terrain(z, x, y), whole: true };
+    return { made: await lift(who, () => terrain(z, x, y)), whole: true };
   });
 
 const TYPES: Record<string, string> = {

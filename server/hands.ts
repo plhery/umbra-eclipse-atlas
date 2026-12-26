@@ -10,7 +10,8 @@ export function hands(many: number) {
   const hire = () => {
     const holding = new Map<string, Wait>();
     const worker = new Worker(new URL('./hand.ts', import.meta.url), {
-      resourceLimits: { maxOldGenerationSizeMb: 400 },
+      // Too much for one hand ends that hand, and not the whole site.
+      resourceLimits: { maxOldGenerationSizeMb: 300 },
       // Something inside geotiff trips over a thread without any.
       workerData: {},
     });

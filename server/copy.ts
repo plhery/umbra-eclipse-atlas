@@ -2,7 +2,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { open, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
-import { PMTiles, type Source } from 'pmtiles';
+import { PMTiles, SharedPromiseCache, type Source } from 'pmtiles';
 import { ECLIPSES, pathMargin, type Coming } from '../src/eclipse.ts';
 import { housesAt } from '../src/mapped.ts';
 import { placeOf } from '../src/tiles.ts';
@@ -42,6 +42,8 @@ export function along(eclipse: Coming, z: number, x: number, y: number, km = PAS
 }
 
 type Copy = { eclipse: Coming; tiles: Record<Theme, PMTiles>; names: Names; release: string };
+/** Where in the files the tiles are: a page of it is 0.3 MB, and all of them together 45, for each thread. */
+const pages = new SharedPromiseCache(60);
 const FOLDER = process.env.COPY_DIR ?? join(import.meta.dirname, '../.copy');
 export const copies: Copy[] = (existsSync(FOLDER) ? readdirSync(FOLDER) : []).flatMap((date) => {
   const eclipse = ECLIPSES.find((e) => e.date === date);
@@ -50,7 +52,7 @@ export const copies: Copy[] = (existsSync(FOLDER) ? readdirSync(FOLDER) : []).fl
   if (!eclipse || !existsSync(join(dir, 'copy.json'))) return [];
   const { release } = JSON.parse(readFileSync(join(dir, 'copy.json'), 'utf8')) as { release: string };
   const tiles = Object.fromEntries(
-    Object.keys(THEMES).map((t) => [t, new PMTiles(onDisk(join(dir, `${t}.pmtiles`)))]),
+    Object.keys(THEMES).map((t) => [t, new PMTiles(onDisk(join(dir, `${t}.pmtiles`)), pages)]),
   ) as Copy['tiles'];
   return [
     {
