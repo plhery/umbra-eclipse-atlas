@@ -83,15 +83,17 @@ export const fr: Lang = {
   home: ['De chez vous', 'Voyez où sera le Soleil.', 'Ouvrir Street View'],
   before: [
     'La veille',
-    'Mettez-vous ici à ',
+    'Mettez-\u2060vous ici à ',
     '. Vous êtes au soleil\u202f? Alors vous verrez l’éclipse.',
     'Itinéraire',
   ],
   glasses: ['Lunettes d’éclipse', 'Ne regardez jamais le Soleil sans lunettes d’éclipse certifiées.'],
+  // \u2060 keeps “Gardez-les” on one line.
   keep: {
-    total: 'Gardez-les, sauf quand il fait complètement nuit. Remettez-les avant le retour de la lumière.',
-    ring: 'Gardez-les tout le temps. Un anneau, c’est encore le Soleil.',
-    none: 'Gardez-les tout le temps. Ici, la Lune ne cachera jamais tout le Soleil.',
+    total:
+      'Gardez-\u2060les, sauf quand il fait complètement nuit. Remettez-\u2060les avant le retour de la lumière.',
+    ring: 'Gardez-\u2060les tout le temps. Un anneau, c’est encore le Soleil.',
+    none: 'Gardez-\u2060les tout le temps. Ici, la Lune ne cachera jamais tout le Soleil.',
   },
   wear: {
     always: 'Lunettes d’éclipse tout le temps',

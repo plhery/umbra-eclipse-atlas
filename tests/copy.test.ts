@@ -125,6 +125,23 @@ describe('our own search', () => {
         name: { name: 'الأقصر', 'name:en': 'Luxor', 'name:fr': 'Louxor' },
         address: {},
       }),
+      place(25.7, 32.64, {
+        osm_key: 'highway',
+        osm_value: 'residential',
+        address_type: 'street',
+        importance: 0.2,
+        country_code: 'eg',
+        name: { name: 'شارع فندق النيل' },
+        address: { city: 'الأقصر' },
+      }),
+      place(25.71, 32.65, {
+        osm_key: 'tourism',
+        osm_value: 'hotel',
+        importance: 0.01,
+        country_code: 'eg',
+        name: { name: 'فندق كليوباترا' },
+        address: { city: 'الأقصر' },
+      }),
       place(40.4168, -3.7038, { osm_key: 'tourism', osm_value: 'hotel', name: { name: 'Hotel Madrid' } }),
     ];
     const dump = join(dir, 'some.jsonl.zst');
@@ -145,6 +162,11 @@ describe('our own search', () => {
       name: 'Calle Batalla del Salado 12',
       lat: 36.0135,
     });
+    // The hotel, not the street called after another one.
+    expect(names.find('فندق الأقصر', near, 'ar').map((f) => f.name)).toEqual([
+      'فندق كليوباترا',
+      'شارع فندق النيل',
+    ]);
     // A number nobody mapped still leads to the street.
     expect(first('Batalla del Salado 99')?.name).toBe('Calle Batalla del Salado');
   });

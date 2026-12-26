@@ -79,6 +79,8 @@ const KINDS = new Set(
     ' ',
   ),
 );
+/** An Arabic street, called after the hotel on it more often than not. */
+const STREET = /^(شارع|طريق|زقاق) /;
 /** An Arabic word without its article. */
 export const bareOf = (word: string) => (/^ال.{3}/.test(word) ? word.slice(2) : word);
 const bare = (words: string[]) => words.filter((w) => !KINDS.has(w));
@@ -216,6 +218,7 @@ export class Names {
     return (
       r.weight * 1.5 +
       (names.includes(asked) ? 1 : names.some((n) => n.startsWith(asked) || asked.startsWith(n)) ? 0.5 : 0) +
+      (names.some((n) => STREET.test(n)) && !STREET.test(asked) ? -0.4 : 0) +
       0.6 * Math.exp(-far(near.lat, near.lon, r.lat, r.lon) / 150)
     );
   }
