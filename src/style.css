@@ -492,6 +492,17 @@ bdi {
   flex: 1;
   min-width: 0;
 }
+/* The date stays on one line, whatever stands beside it. */
+.dates li button {
+  gap: 10px;
+}
+.dates span {
+  min-width: min-content;
+  white-space: nowrap;
+}
+.dates small {
+  white-space: normal;
+}
 .found b {
   flex: none;
   padding: 4px 9px;

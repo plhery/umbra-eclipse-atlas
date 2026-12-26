@@ -200,7 +200,8 @@ export function App() {
                   <small>{lands(e.where)}</small>
                 </span>
                 <b>
-                  {lasting(e.longest, e)}
+                  {/* A number keeps its unit when the words break. */}
+                  {lasting(e.longest, e).replace(/(\d) /g, '$1\u00a0')}
                   <small>{L.word(e.kind === 'ring')}</small>
                 </b>
               </button>

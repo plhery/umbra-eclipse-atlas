@@ -39,7 +39,8 @@ const full = (date: string) => first(dates().long.format(Date.parse(date)));
 /** "2 August 2027". What would take two lines of a phone's list is short there: "2 ago 2027", "25. Nov. 2030". */
 export const day = (date: string): string => {
   const long = full(date);
-  return / de |^.{17}/.test(long) ? shortDay(date) : long;
+  // Italian has the wider word beside it: "10 min 30 s di anello".
+  return / de /.test(long) || long.length > (code === 'it' ? 14 : 16) ? shortDay(date) : long;
 };
 /** The same for a small space: "2 Aug 2027". */
 export const shortDay = (date: string): string =>

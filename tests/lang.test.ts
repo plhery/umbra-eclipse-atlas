@@ -249,7 +249,11 @@ describe('small pieces', () => {
       }
     }
     await speak('it');
-    expect(day('2030-06-01')).toBe('1º giugno 2030');
+    expect(['2028-01-26', '2030-06-01', '2030-11-25'].map(day)).toEqual([
+      '26 gen 2028',
+      '1º giugno 2030',
+      '25 nov 2030',
+    ]);
   });
   it('lists where an eclipse goes', async () => {
     const said: Record<string, string> = {};
