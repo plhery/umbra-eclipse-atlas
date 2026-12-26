@@ -68,7 +68,8 @@ export const fr: Lang = {
   share: 'Partager cet endroit',
   copied: 'Copié',
   local: (time) => `${time} (heure locale)`,
-  bring: 'Prenez des lunettes d’éclipse.',
+  bring: (always) =>
+    `Prenez des lunettes d’éclipse${always ? ' et gardez-\u2060les sur les yeux tout le temps' : ''}.`,
   sources: 'Sources',
   privacy: 'Sources et vie privée',
   view: 'Ce que l’on voit de là, en regardant vers le Soleil',
@@ -94,6 +95,7 @@ export const fr: Lang = {
       'Gardez-\u2060les, sauf quand il fait complètement nuit. Remettez-\u2060les avant le retour de la lumière.',
     ring: 'Gardez-\u2060les tout le temps. Un anneau, c’est encore le Soleil.',
     none: 'Gardez-\u2060les tout le temps. Ici, la Lune ne cachera jamais tout le Soleil.',
+    edge: 'Gardez-\u2060les tout le temps. Ici, la Lune pourrait ne pas cacher tout le Soleil.',
   },
   wear: {
     always: 'Lunettes d’éclipse tout le temps',

@@ -150,16 +150,19 @@ export const outlook = (clear: number | null) => (clear === null || clear >= 16 
 
 /** Seconds left on each side of the dark, for whoever is slow. */
 const EARLY = 5;
+/** Where the glasses never come off: at a ring, outside the path, and at its edge, where nobody is sure of the dark. */
+export const always = ({ kind, dark }: Pick<Local, 'kind' | 'dark'>) => kind !== 'total' || dark < EDGE;
 /** What to wear at that minute. Off in full darkness only, and not where nobody is sure of it. */
 export function wear({ kind, start, dark }: Pick<Local, 'kind' | 'start' | 'dark'>, when: number) {
   if (kind === 'none') return null;
-  if (kind !== 'total') return { off: false, text: L.wear.always };
-  const off = dark >= EDGE && when > start + EARLY * 1000 && when < start + (dark - EARLY) * 1000;
+  if (always({ kind, dark })) return { off: false, text: L.wear.always };
+  const off = when > start + EARLY * 1000 && when < start + (dark - EARLY) * 1000;
   return { off, text: off ? L.wear.off : L.wear.on };
 }
 
 /** Glasses come off in full darkness and at no other time: never for a ring, never outside the path. */
-export const glasses = (kind: Local['kind']) => L.keep[kind === 'total' || kind === 'ring' ? kind : 'none'];
+export const glasses = ({ kind, dark }: Pick<Local, 'kind' | 'dark'>) =>
+  L.keep[kind === 'ring' ? 'ring' : kind !== 'total' ? 'none' : dark < EDGE ? 'edge' : 'total'];
 
 /**
  * What is known of the way to the Sun: all of it, not yet, not yet because of a crowd, nothing, or only the hills,

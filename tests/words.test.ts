@@ -5,7 +5,8 @@ import { HILL, type Answer, type Thing } from '../src/judge';
 import type { Place } from '../src/places';
 
 vi.stubGlobal('navigator', { language: 'en-GB' });
-const { clock, distance, glasses, lasting, metres, percent, say, wear } = await import('../src/words');
+const { always, clock, distance, glasses, lasting, metres, percent, say, wear } =
+  await import('../src/words');
 
 type Known = import('../src/words').Known;
 const of = (date: string) => ECLIPSES.find((e) => e.date === date)!;
@@ -47,19 +48,28 @@ it('says so when too many people ask at once', () => {
 
 describe('glasses', () => {
   it('come off in full darkness only', () => {
-    expect(glasses('total')).toMatch(/^Off only while it’s fully dark/);
+    expect(glasses({ kind: 'total', dark: 59 })).toBe(
+      'Keep them on the whole time. It may not go fully dark here.',
+    );
+    expect(glasses({ kind: 'total', dark: 200 })).toMatch(/^Off only while it’s fully dark/);
     for (const kind of ['ring', 'partial', 'none'] as const) {
-      expect(glasses(kind)).toMatch(/^Keep them on the whole time/);
-      expect(glasses(kind)).not.toMatch(/off/i);
+      expect(glasses({ kind, dark: 200 })).toMatch(/^Keep them on the whole time/);
+      expect(glasses({ kind, dark: 200 })).not.toMatch(/off/i);
     }
   });
   it('never stay out of a total eclipse’s own path, whatever the place', () => {
     for (const e of ECLIPSES)
       for (let lat = -80; lat <= 80; lat += 10)
         for (let lon = -180; lon < 180; lon += 15) {
-          const { kind, dark } = localEclipse(e, lat, lon);
+          const local = localEclipse(e, lat, lon);
+          const { kind, dark } = local;
           if (e.kind === 'ring' || !dark) expect(kind).not.toBe('total');
-          expect(/^Off/.test(glasses(kind))).toBe(e.kind === 'total' && dark > 0);
+          const off = e.kind === 'total' && dark >= 60;
+          expect(/^Off/.test(glasses(local))).toBe(off);
+          // The label on the picture, "Get ready" and a shared text all say the same.
+          expect(always(local)).toBe(!off);
+          if (!off) expect(glasses(local)).toMatch(/^Keep them on the whole time\./);
+          if (!off && kind !== 'none') expect(wear(local, local.max)!.text).toMatch(/on all the time$/);
         }
   });
   it('come off for the dark minutes only, and never where the dark is not sure', () => {

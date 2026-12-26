@@ -42,7 +42,7 @@ export const spanish = (gafas: string, o: 'a' | 'o'): Lang => ({
   share: 'Compartir este lugar',
   copied: 'Copiado',
   local: (time) => `${time} (hora local)`,
-  bring: `Lleva ${gafas} de eclipse.`,
+  bring: (always) => `Lleva ${gafas} de eclipse${always ? ` y déjatel${o}s puest${o}s todo el tiempo` : ''}.`,
   sources: 'Fuentes',
   privacy: 'Fuentes y privacidad',
   view: 'Lo que se ve desde ahí, mirando hacia el Sol',
@@ -69,6 +69,7 @@ export const spanish = (gafas: string, o: 'a' | 'o'): Lang => ({
     total: `Solo puedes quitártel${o}s mientras esté completamente oscuro. Póntel${o}s otra vez antes de que vuelva la luz.`,
     ring: `Déjatel${o}s puest${o}s todo el tiempo. Aunque sea un anillo, sigue siendo el Sol.`,
     none: `Déjatel${o}s puest${o}s todo el tiempo. Aquí nunca llega a oscurecer del todo.`,
+    edge: `Déjatel${o}s puest${o}s todo el tiempo. Aquí puede que no llegue a oscurecer del todo.`,
   },
   wear: {
     always: `Siempre con ${gafas} de eclipse`,

@@ -62,7 +62,7 @@ export const pt: Lang = {
   share: 'Compartilhar este lugar',
   copied: 'Copiado',
   local: (time) => `${time} (hora local)`,
-  bring: 'Leve óculos para eclipse.',
+  bring: (always) => `Leve óculos para eclipse${always ? ' e use-os o tempo todo' : ''}.`,
   sources: 'Fontes',
   privacy: 'Fontes e privacidade',
   view: 'O que se vê de lá, na direção do Sol',
@@ -86,6 +86,7 @@ export const pt: Lang = {
     total: 'Só tire os óculos enquanto estiver totalmente escuro. Coloque de novo antes de a luz voltar.',
     ring: 'Use os óculos o tempo todo. O anel ainda é o Sol.',
     none: 'Use os óculos o tempo todo. Aqui não vai ficar totalmente escuro.',
+    edge: 'Use os óculos o tempo todo. Aqui pode não ficar totalmente escuro.',
   },
   wear: {
     always: 'Óculos para eclipse o tempo todo',

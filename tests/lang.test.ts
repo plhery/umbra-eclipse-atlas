@@ -98,6 +98,10 @@ describe.each(Object.entries(ALL))('%s', (_, pack) => {
     for (const rule of [only, full, before]) expect(pack.keep.total).toMatch(rule);
     expect(pack.keep.ring).toMatch(whole);
     expect(pack.keep.none).toMatch(whole);
+    expect(pack.keep.edge).toMatch(whole);
+    expect(pack.bring(true)).toMatch(whole);
+    expect(pack.bring(true).startsWith(pack.bring(false).slice(0, -1))).toBe(true);
+    expect(pack.wear.always).toMatch(_ === 'es' ? /siempre/i : whole);
     expect(pack.wear.off).toMatch(only);
     expect(pack.wear.off).toMatch(/plena|total|complètement|التام/);
     expect(ABOUT[_ as Code].glasses).toMatch(never);

@@ -52,7 +52,8 @@ export const en = {
   copied: 'Copied',
   /** After the time, for somebody reading it elsewhere. */
   local: (time: string) => `${time} local time`,
-  bring: 'Bring eclipse glasses.',
+  /** Ends a shared text. `always`: where they never come off. */
+  bring: (always: boolean) => `Bring eclipse glasses${always ? ' and keep them on the whole time' : ''}.`,
   sources: 'Sources',
   privacy: 'Sources and privacy',
   view: 'What you see from there, looking towards the Sun',
@@ -74,6 +75,8 @@ export const en = {
     total: 'Off only while it’s fully dark. On again before the light is back.',
     ring: 'Keep them on the whole time. A ring is still the Sun.',
     none: 'Keep them on the whole time. It never goes fully dark here.',
+    /** Inside the path by so little that the dark may never come. */
+    edge: 'Keep them on the whole time. It may not go fully dark here.',
   },
   wear: {
     always: 'Eclipse glasses on all the time',
