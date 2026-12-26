@@ -85,6 +85,10 @@ small {
     grid-template-rows: minmax(0, 40%) auto minmax(0, 1fr);
   }
 }
+/* Nothing to look around on yet. */
+.wait :is(.rail, .tools) {
+  visibility: hidden;
+}
 .floor {
   cursor: grab;
 }
@@ -738,6 +742,12 @@ bdi {
   left: 50%;
   translate: -50% -50%;
   animation: soon 0.6s 1s both;
+}
+/* And where the Sun will be. */
+.spot .soon {
+  top: 22%;
+  right: auto;
+  left: 50%;
 }
 @keyframes soon {
   from {

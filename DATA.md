@@ -67,7 +67,7 @@ Building heights, 2.5D Temporal, bucket `open-buildings-temporal-data`. Africa, 
 Terrain Tiles, put together by Mapzen from public surveys, bucket `elevation-tiles-prod`.
 
 - Licence: that of each survey, all open ([list](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)). The credit links to that list.
-- "The S3 tiles are meant for efficient networking with EC2 resources only"; others "could put your own Cloudfront or other CDN in front of them" ([how to use](https://github.com/tilezen/joerd/blob/master/docs/use-service.md)). So our server asks once and keeps them, and no visitor's browser goes there.
+- "The S3 tiles are meant for efficient networking with EC2 resources only"; others "could put your own Cloudfront or other CDN in front of them" ([how to use](https://github.com/tilezen/joerd/blob/master/docs/use-service.md)). So our server asks once and keeps them, and no visitor's browser goes there. What it hands out is rounded, to 4 m for hills more than 17 km away, half a metre nearer by and a quarter on the spot (`src/tiles.ts`): a fifth of the weight, and the same answers.
 
 ### Aerial photo of Spain
 

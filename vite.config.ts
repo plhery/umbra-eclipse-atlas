@@ -75,6 +75,8 @@ function translate(html: string, page: Page, { code, path, tag }: One) {
 const pages: Plugin = {
   name: 'pages',
   enforce: 'post',
+  // data/check.ts and data/stands.ts are built too, and have no pages.
+  apply: (_, { isSsrBuild }) => !isSsrBuild,
   configureServer({ middlewares }) {
     middlewares.use((req, _, next) => {
       const one = LANGS.find((l) => l.path && req.url!.startsWith(`/${l.path}`));

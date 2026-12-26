@@ -496,14 +496,16 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
   useEffect(() => {
     const words = query.trim();
     if (words.length < 2) return setHits(null);
-    const known = whole ? towns(whole, eclipse, words) : [];
+    // Not before the towns are here: a list that starts without them would change under the finger.
+    if (!whole) return (setHits(null), setNote(L.looking));
+    const known = towns(whole, eclipse, words);
     setHits(best(known, words));
-    setNote(whole ? '' : L.looking);
+    setNote('');
     if (words.length < 3) return;
     const stop = new AbortController();
     const wait = setTimeout(async () => {
-      if (whole) count('search');
-      const kind = whole ? await kinds(words, whole, eclipse, skies) : [];
+      count('search');
+      const kind = await kinds(words, whole, eclipse, skies);
       if (stop.signal.aborted) return;
       if (kind.length) return setHits(kind);
       const c = map.current?.getCenter();
@@ -517,10 +519,10 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
           );
           const all = [...known, ...more];
           // Better the city around it than nothing.
-          const city = all.length ? null : whole?.within(words);
+          const city = all.length ? null : whole.within(words);
           if (city) all.push(ofTown(eclipse, city));
           setHits(best(all, words));
-          setNote(all.length ? '' : whole ? L.nothing : L.looking);
+          setNote(all.length ? '' : L.nothing);
         },
         () => !stop.signal.aborted && !known.length && setNote(L.silent),
       );

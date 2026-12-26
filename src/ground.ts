@@ -1,6 +1,6 @@
 import { turn } from './geo';
 import { root } from './lang';
-import { squareAt } from './tiles';
+import { hillHeight, PIECE, squareAt } from './tiles';
 
 const RAD = Math.PI / 180;
 /** The Earth, a little flatter than it is, because air bends light down along it. */
@@ -8,27 +8,31 @@ const EARTH = 6371000 / 0.87;
 const UP = 111132;
 const across = (lat: number) => 111320 * Math.cos(lat * RAD);
 
-/** Heights above the sea, from the open terrain tiles by way of our own server. */
+/** Heights above the sea, from the open terrain tiles by way of our own server. Points are 256 to a tile. */
 const kept = new Map<string, Promise<Float32Array>>();
 function heights(zoom: number, x: number, y: number) {
-  const n = 2 ** zoom;
+  const n = (2 ** zoom * 256) / PIECE;
   const key = `${zoom}/${((x % n) + n) % n}/${y}`;
   let tile = kept.get(key);
   if (!tile) {
-    tile = read(root(`hills/${key}.png`));
+    tile = read(root(`hills/${key}.webp`), zoom);
     tile.catch(() => kept.delete(key));
     kept.set(key, tile);
-    if (kept.size > 80) kept.delete(kept.keys().next().value!);
+    if (kept.size > 320) kept.delete(kept.keys().next().value!);
   }
   return tile;
 }
-async function read(url: URL) {
+async function read(url: URL, zoom: number) {
   const { data } = await pixels(await fetch(url));
-  // The bottom of the sea is of no use to anyone.
-  return Float32Array.from({ length: 65536 }, (_, k) =>
-    Math.max(0, data[k * 4] * 256 + data[k * 4 + 1] + data[k * 4 + 2] / 256 - 32768),
+  return Float32Array.from({ length: PIECE * PIECE }, (_, k) =>
+    hillHeight(data[k * 4], data[k * 4 + 1], zoom),
   );
 }
+/** Which piece a point is in, and where. */
+const pieceOf = (i: number, j: number) => ({
+  key: `${Math.floor(i / PIECE)}/${Math.floor(j / PIECE)}`,
+  at: (j & (PIECE - 1)) * PIECE + (i & (PIECE - 1)),
+});
 
 /** The plain numbers of a picture that is not one. */
 export async function pixels(source: Response) {
@@ -109,8 +113,7 @@ export async function loadGround(lat: number, lon: number) {
       const x = ((k % n) - n / 2 + 0.5) * metres;
       const la = Math.max(-85, Math.min(85, lat + ((n / 2 - 0.5 - Math.floor(k / n)) * metres) / UP));
       const p = squareAt(la, turn(lon + x / across(steady ? lat : la)), zoom);
-      const [i, j] = [Math.floor(p.x * 256), Math.floor(p.y * 256)];
-      return { key: `${i >> 8}/${j >> 8}`, at: (j & 255) * 256 + (i & 255) };
+      return pieceOf(Math.floor(p.x * 256), Math.floor(p.y * 256));
     });
     const got = new Map<string, Float32Array>();
     await Promise.all(
@@ -136,16 +139,19 @@ export async function slopes(x: number, y: number, zoom: number, n: number) {
   await Promise.all(
     span.flatMap((a) =>
       span.map(async (b) => {
-        const [i, j] = [Math.floor((x0 + a) / 256), Math.floor((y0 + b) / 256)];
-        const key = `${i}/${j}`;
+        const { key } = pieceOf(Math.floor(x0 + a), Math.floor(y0 + b));
         if (!get.has(key)) {
-          get.set(key, new Float32Array(65536));
+          get.set(key, new Float32Array(PIECE * PIECE));
+          const [i, j] = key.split('/').map(Number);
           get.set(key, await heights(Z, i, j));
         }
       }),
     ),
   );
-  const at = (i: number, j: number) => get.get(`${i >> 8}/${j >> 8}`)?.[(j & 255) * 256 + (i & 255)] ?? 0;
+  const at = (i: number, j: number) => {
+    const p = pieceOf(i, j);
+    return get.get(p.key)?.[p.at] ?? 0;
+  };
   const smooth = (u: number, v: number) => {
     const [i, j] = [Math.floor(u), Math.floor(v)];
     const [f, g] = [u - i, v - j];

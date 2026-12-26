@@ -15,6 +15,7 @@ export function pretend(squares: string) {
   Object.assign(globalThis, {
     document: {
       baseURI: squares,
+      documentElement: { dataset: {} },
       createElement: () => {
         let image: Image;
         return {

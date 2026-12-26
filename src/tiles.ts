@@ -14,6 +14,17 @@ export const packWall = (metres: number) =>
 export const treeHeight = (code: number) => code / 5;
 export const wallHeight = (code: number) => (code <= 180 ? code / 5 : 36 + (code - 180) * 6);
 
+/** Points along one side of a piece of hill: half a terrain tile, so that less comes along that nobody looks at. */
+export const PIECE = 128;
+/**
+ * Hills come in steps, or most of what is sent would be noise: four metres for the ones more than 17 km away, half a
+ * metre for those nearer, a quarter for the ground close by. Other steps need another address: browsers keep the pieces.
+ */
+export const stepOf = (zoom: number) => (zoom < 9 ? 4 : zoom < 12 ? 0.5 : 0.25);
+/** In two bytes. The bottom of the sea is of no use to anyone. */
+export const packHill = (metres: number, zoom: number) => Math.round(Math.max(0, metres) / stepOf(zoom));
+export const hillHeight = (high: number, low: number, zoom: number) => (high * 256 + low) * stepOf(zoom);
+
 /**
  * What the ground is where nothing stands on it. Blind: town whose buildings no map knows. Unsure: a gap in such a
  * town, too narrow to say so of. Leafy: dark green on the photo, but no tree on the tree map. Verge: beside a big road,

@@ -1,7 +1,7 @@
 // The beach may have no signal that day: whatever was opened once opens again without one.
 const SITE = 'site';
 const LAND = 'land';
-/** The oldest go first. A spot takes about ten squares and thirty pieces of hill. */
+/** The oldest go first. A spot takes about ten squares and twenty to forty pieces of hill. */
 const MOST = { [SITE]: 60, [LAND]: 1500 };
 
 addEventListener('install', () => skipWaiting());

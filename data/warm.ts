@@ -17,9 +17,10 @@ const read = (f: string) => JSON.parse(readFileSync(new URL(`../src/data/${f}`, 
 const wanted = new Set<string>();
 const hills = (lat: number, lon: number, zoom: number, metres: number) => {
   const [up, side] = [metres / 111132, metres / (111320 * Math.cos((lat * Math.PI) / 180))];
-  const [a, b] = [squareAt(lat + up, lon - side, zoom), squareAt(lat - up, lon + side, zoom)];
+  // Pieces are half a tile wide.
+  const [a, b] = [squareAt(lat + up, lon - side, zoom + 1), squareAt(lat - up, lon + side, zoom + 1)];
   for (let x = Math.floor(a.x); x <= b.x; x++)
-    for (let y = Math.floor(a.y); y <= b.y; y++) wanted.add(`hills/${zoom}/${x}/${y}.png`);
+    for (let y = Math.floor(a.y); y <= b.y; y++) wanted.add(`hills/${zoom}/${x}/${y}.webp`);
 };
 /** Everything one spot asks for: see loadGround and slopes in src/ground.ts, follow in src/around.ts. */
 const add = (lat: number, lon: number) => {

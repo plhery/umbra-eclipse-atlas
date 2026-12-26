@@ -7,6 +7,8 @@ const COARSE = 15;
 /** Photos from planes and satellites, piece by piece, with a coarser one below until the fine one is there. */
 export class Photos {
   private kept = new Map<string, ImageBitmap | 'wait' | 'none'>();
+  /** Nothing is asked for before this: on a slow line the photo would hold up the answer. */
+  wanted = false;
   constructor(private readonly changed: () => void) {}
 
   private get(z: number, x: number, y: number, spain: boolean) {
@@ -17,6 +19,7 @@ export class Photos {
       this.kept.set(key, had);
       return had;
     }
+    if (!this.wanted) return 'wait';
     this.kept.set(key, 'wait');
     if (this.kept.size > 260) {
       const [old, image] = this.kept.entries().next().value!;

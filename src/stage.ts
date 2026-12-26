@@ -272,6 +272,7 @@ export class Stage {
           ? near
           : 'soon';
     const ready = came !== 'soon';
+    this.photos.wanted ||= ready || busy || around.queue;
     const known =
       came === 'soon' && around.queue ? 'queue' : came === 'yes' && local.dark && this.bare ? 'hills' : came;
     const scene: Scene = { around, hills, day, x, y, zoom, up, when, busy, old: this.old, ready };

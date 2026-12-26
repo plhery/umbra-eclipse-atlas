@@ -191,7 +191,7 @@ export function Spot({ atlas, eclipse, at, from, onBack, onTown, onSpot, onAnswe
   };
 
   return (
-    <main class={bare ? 'spot light' : 'spot'} tabIndex={-1} aria-label={name}>
+    <main class={`spot${bare ? ' light' : ''}${told ? '' : ' wait'}`} tabIndex={-1} aria-label={name}>
       <header class="top">
         <button class="leave" onClick={onBack}>
           <Back />
@@ -211,6 +211,7 @@ export function Spot({ atlas, eclipse, at, from, onBack, onTown, onSpot, onAnswe
         </button>
       </header>
       <canvas ref={sky} role="img" aria-label={L.view} />
+      {!told && <i class={`dark-sun ${eclipse.kind} soon`} />}
       <div class="time">
         {now && (
           <button class={now.off ? 'wear off' : 'wear'} onClick={() => sure.current?.showModal()}>

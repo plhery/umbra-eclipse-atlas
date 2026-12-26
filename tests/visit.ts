@@ -162,8 +162,11 @@ await visit(
     const seat = await card.innerText();
     await p.waitForSelector('.map[data-ready]');
     await p.locator('form input').tap();
-    await p.keyboard.type('zahara');
-    await p.waitForFunction(() => document.querySelector('.note')?.textContent === 'Looking…');
+    await p.keyboard.type('malaga');
+    await p.waitForTimeout(2000);
+    // What the server finds has no town in it: shown now, it would be the first of the list for a moment.
+    assert.equal(await p.locator('.note').innerText(), 'Looking…');
+    assert.equal(await p.locator('.found').count(), 0);
     await p.locator('form button').tap();
     await card.tap();
     await p.locator('.cards button svg').first().waitFor();
@@ -181,6 +184,27 @@ await visit(
     await type(p, 'zahara');
     assert.match(await p.locator('.found button').first().innerText(), /^Zahara/);
   },
+);
+await visit(
+  'a shared spot: the photo waits until the answer has what it needs',
+  { ...phone, serviceWorkers: 'block' },
+  async (p) => {
+    let [open, early, photos] = [0, 0, 0];
+    const ours = (url: string) => /\/(around|hills)\//.test(url);
+    p.on('request', (r) => {
+      if (ours(r.url())) open++;
+      if (!r.url().includes('ign.es')) return;
+      photos++;
+      if (open) early++;
+    });
+    p.on('requestfinished', (r) => ours(r.url()) && open--);
+    await p.reload();
+    await answered(p);
+    await p.waitForTimeout(1000);
+    assert.ok(photos > 0);
+    assert.equal(early, 0);
+  },
+  '#2027-08-02/36.7213,-4.4214',
 );
 await visit('a map that lost its line gets the rest of itself later', phone, async (p) => {
   const tiles: string[] = [];

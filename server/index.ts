@@ -9,7 +9,7 @@ import { WORLD, ZOOM } from '../src/tiles.ts';
 import { copies, matters } from './copy.ts';
 import { hands } from './hands.ts';
 import { allowance, Busy, line, trim, visitor } from './limits.ts';
-import { remember, terrain } from './sources.ts';
+import { hill, remember, terrain } from './sources.ts';
 
 const [brotli, gzip] = [promisify(brotliCompress), promisify(gzipped)];
 
@@ -67,10 +67,15 @@ const square = (x: number, y: number, who: string) =>
     return turn(who, () => make(x, y));
   });
 /** The hills pass through here too: Amazon never learns who looks where, and is asked once. */
-const hills = (z: number, x: number, y: number, who: string) =>
+const tile = (z: number, x: number, y: number, who: string) =>
   stored(join('hills', `${z}`, `${x}`, `${y}.png`), async () => {
     if (!mayHills(who)) throw new Busy();
     return { made: await lift(who, () => terrain(z, x, y)), whole: true };
+  });
+const hills = (z: number, x: number, y: number, who: string) =>
+  stored(join('hills', `${z}`, `${x}`, `${y}.webp`), async () => {
+    const { made } = await tile(z, x >> 1, y >> 1, who);
+    return { made: await hill(made, z, x & 1, y & 1), whole: true };
   });
 
 const TYPES: Record<string, string> = {
@@ -159,17 +164,22 @@ createServer(async (req, res) => {
     }
     const folder = LANGS.find((l) => l.path && path === `/${l.path.slice(0, -1)}`);
     if (folder) return void res.writeHead(301, { location: folder.path }).end();
-    const [, hz, hx, hy] = (/^\/hills\/(\d+)\/(\d+)\/(\d+)\.png$/.exec(path) ?? []).map(Number);
-    const far = hx < 2 ** hz && hy < 2 ** hz && hz <= 15;
+    // Whole tiles (.png) are for pages opened before 26 December 2026: they can go in February.
+    const whole = path.endsWith('.png');
+    const [, hz, hx, hy] = (/^\/hills\/(\d+)\/(\d+)\/(\d+)\.(?:webp|png)$/.exec(path) ?? []).map(Number);
+    const wide = whole ? 2 ** hz : 2 ** (hz + 1);
+    const far = hx < wide && hy < wide && hz <= 15;
     if (!x && !far) return await file(path, String(req.headers['accept-encoding'] ?? ''), res);
     if (!far && (+x >= 2 ** ZOOM || +y >= 2 ** ZOOM || !matters(+x, +y)))
       return void res.writeHead(404).end();
-    const { made, whole } = far ? await hills(hz, hx, hy, visitor(req)) : await square(+x, +y, visitor(req));
+    const { made, whole: done } = far
+      ? await (whole ? tile : hills)(hz, hx, hy, visitor(req))
+      : await square(+x, +y, visitor(req));
     res.writeHead(200, {
       'content-type': TYPES[extname(path)],
       'content-length': made.length,
       // Somebody did not answer: good enough for now, and asked again next time.
-      'cache-control': whole ? 'public, max-age=2592000' : 'no-store',
+      'cache-control': done ? 'public, max-age=2592000' : 'no-store',
     });
     res.end(made);
   } catch (e) {

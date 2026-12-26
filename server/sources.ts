@@ -4,7 +4,7 @@ import { fromUrl, type GeoTIFFImage } from 'geotiff';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
 import sharp from 'sharp';
-import { photoTile } from '../src/tiles.ts';
+import { packHill, photoTile, PIECE } from '../src/tiles.ts';
 import { copyOf, LIVE, type Theme } from './copy.ts';
 import { shelf } from './limits.ts';
 
@@ -285,6 +285,21 @@ export async function terrain(z: number, x: number, y: number) {
   const r = await ask(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`);
   if (!r.ok) throw new Error(`${r.status} for the hills`);
   return Buffer.from(await r.arrayBuffer());
+}
+/** A quarter of one of those, a fifth of the weight for the same land: their last byte says 4 mm, and is noise. */
+export async function hill(tile: Buffer, zoom: number, i: number, j: number) {
+  const { data } = await sharp(tile)
+    .removeAlpha()
+    .extract({ left: i * PIECE, top: j * PIECE, width: PIECE, height: PIECE })
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  for (let k = 0; k < data.length; k += 3) {
+    const v = packHill(data[k] * 256 + data[k + 1] + data[k + 2] / 256 - 32768, zoom);
+    [data[k], data[k + 1], data[k + 2]] = [v >> 8, v & 255, 0];
+  }
+  return sharp(data, { raw: { width: PIECE, height: PIECE, channels: 3 } })
+    .webp({ lossless: true, effort: 5 })
+    .toBuffer();
 }
 
 // ---------------------------------------------------------------- the photo, only to line the trees up with it
