@@ -1,5 +1,8 @@
 import type { Kind } from '../src/stands.ts';
 
+/** Names on the map that no English reader would write. */
+export const ENGLISH: Record<string, string> = { 'Aghlabiden Bassins': 'Aghlabid Basins' };
+
 /**
  * Every named place is looked at on a photo from above before it goes in the list. These failed, as "town name": under
  * trees the heights miss, on a roof, on waste ground, at the edge of a cliff, not the place its name says, or no photo.

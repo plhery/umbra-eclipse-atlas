@@ -18,7 +18,7 @@ import { Atlas, type Place } from '../src/places.ts';
 import { KINDS, type Kind, type PackedStand } from '../src/stands.ts';
 import { placeOf, squareAt, USE } from '../src/tiles.ts';
 import { EDGE } from '../src/words.ts';
-import { HAND, WRONG } from './looked.ts';
+import { ENGLISH, HAND, WRONG } from './looked.ts';
 import { pretend } from './node.ts';
 import { overpass } from './overpass.ts';
 
@@ -94,7 +94,7 @@ function tidy(some: (string | undefined)[]) {
     ?.replace(/\s*[(/].*$/, '')
     .trim();
   return name && name.length > 2 && name.length < 34 && !JUNK.test(name) && !KIND_ONLY.test(name)
-    ? name[0].toUpperCase() + name.slice(1)
+    ? (ENGLISH[name] ?? name[0].toUpperCase() + name.slice(1))
     : null;
 }
 type Element = {
