@@ -1,3 +1,4 @@
+import { again } from './again';
 import { localEclipse, type Coming } from './eclipse';
 import { km } from './geo';
 import { code } from './lang';
@@ -28,8 +29,9 @@ const SAID = import.meta.glob<{ default: Said }>('./data/said/*.json');
 /** Without the houses around them nobody could see for themselves why a place is good. */
 async function load(eclipse: Coming): Promise<Record<string, PackedStand[]>> {
   if (!mapped(eclipse)) return {};
+  const ask = FILES[`./data/stands/${eclipse.date}.json`];
   const [file, other] = await Promise.all([
-    FILES[`./data/stands/${eclipse.date}.json`]?.(),
+    ask && again(ask),
     SAID[`./data/said/${code}.json`]?.().catch(() => null),
   ]);
   const said = other?.default.stands;

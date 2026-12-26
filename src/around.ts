@@ -260,6 +260,10 @@ export class Around {
       );
     }
   }
+  /** Asks again for what came in vain. */
+  again() {
+    if (this.state.includes(2)) this.ox = NaN;
+  }
   private settle(n: number, state: number) {
     this.state[n] = state;
     this.top = Math.max(...this.tops);

@@ -1,9 +1,10 @@
 import type { GeoJSONSource, LngLatBoundsLike, Map as Atlasmap, MapMouseEvent, Marker } from 'maplibre-gl';
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { again } from './again';
 import { INK, style } from './atlas-style';
 import { best } from './best';
-import { mapmaker } from './chart';
+import { mapmaker, patient } from './chart';
 import { count } from './count';
 import { coverage, localEclipse, pathMargin, type Coming } from './eclipse';
 import { km, turn } from './geo';
@@ -236,9 +237,16 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
     let gone = false;
     let made: Atlasmap | null = null;
     (async () => {
-      const [gl, weather] = await Promise.all([mapmaker(), loadSkies(eclipse.date).catch(() => null)]);
+      const skies = loadSkies(eclipse.date).catch(() => null);
+      skies.then((s) => !gone && setSkies(s));
+      const lost = async () => {
+        if (!gone) setNote(L.noMap);
+        const gl = await again(mapmaker, Infinity);
+        if (!gone) setNote('');
+        return gl;
+      };
+      const [gl, weather] = await Promise.all([again(mapmaker).catch(lost), skies]);
       if (gone) return;
-      setSkies(weather);
       const { Map, AttributionControl } = (lib.current = gl);
       const line = centreLine(eclipse);
       const ring = eclipse.kind === 'ring';
@@ -263,6 +271,7 @@ export function Where({ away, atlas, eclipse, at, town, calm, onGo, onTown, onDa
                 ? { center: [at.lon, at.lat], zoom: pathMargin(eclipse, at.lat, at.lon) > 0 ? 14.5 : 6 }
                 : { bounds: world.current, fitBoundsOptions: { padding: room(), maxZoom: 6.5 } }),
           }));
+      patient(m);
       m.touchZoomRotate.disableRotation();
       m.keyboard.disableRotation();
       m.addControl(new AttributionControl({ compact: true }), rtl ? 'bottom-left' : 'bottom-right');

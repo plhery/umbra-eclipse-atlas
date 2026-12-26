@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { again } from './again';
 import { count } from './count';
 import { ECLIPSES, eclipseFor, isAhead, localEclipse, type Coming } from './eclipse';
 import { km } from './geo';
@@ -97,7 +98,8 @@ export function App() {
   }, [atlas, view.town]);
 
   useEffect(() => {
-    loadAtlas(code).then(setAtlas);
+    // Nothing goes without it.
+    again(() => loadAtlas(code), Infinity).then(setAtlas);
     const back = () => {
       const [from, to] = [here.current, read()];
       // Out of a town and back to the whole path: whatever spot came before is over.

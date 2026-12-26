@@ -38,6 +38,11 @@ export class Photos {
     return 'wait';
   }
 
+  /** What came in vain is asked for again. */
+  again() {
+    for (const [key, image] of this.kept) if (image === 'none') this.kept.delete(key);
+  }
+
   /** Draws all that shows. The canvas is already turned, and measured in metres from `x`, `y`. */
   draw(c: CanvasRenderingContext2D, a: Around, x: number, y: number, reach: number, perMetre: number) {
     const { lat, lon } = a.place(x, y);

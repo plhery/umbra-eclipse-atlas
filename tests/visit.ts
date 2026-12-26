@@ -55,7 +55,7 @@ await visit(
     await type(p, 'malaga');
     assert.match(await p.locator('[role=status]').innerText(), /^Málaga, Spain, \d min/);
     await p.keyboard.press('Escape');
-    assert.equal(await p.locator('.found').count(), 0);
+    await p.waitForSelector('.found', { state: 'detached' });
     assert.equal(await p.locator('form input').inputValue(), '');
     await type(p, 'malaga');
     await p.keyboard.press('Enter');
@@ -78,8 +78,10 @@ await visit(
       await p.keyboard.press('Tab');
       assert.equal(await p.evaluate(() => !!document.activeElement?.closest('.where')), false);
     }
-    assert.equal(await p.getByRole('main').count(), 1);
-    assert.equal(await p.getByRole('heading', { level: 1 }).count(), 1);
+    const { nodes } = await (await p.context().newCDPSession(p)).send('Accessibility.getFullAXTree');
+    const heard = nodes.filter((n) => !n.ignored).map((n) => n.role?.value);
+    assert.equal(heard.filter((role) => role === 'main').length, 1);
+    assert.equal(heard.filter((role) => role === 'heading').length, 1);
     await p.keyboard.press('Escape');
     await until(p, new RegExp(`^button\\.on ${name}`));
   },
@@ -129,5 +131,47 @@ await visit(
     assert.match(await p.locator('.top').innerText(), /Abidjan/);
   },
 );
+await visit(
+  'a line that hiccups: the towns and the map come after all',
+  { ...phone, serviceWorkers: 'block' },
+  async (p) => {
+    const lost = new Set<string>();
+    await p.route(/assets\/(places|maplibre-gl-)/, (r) => {
+      const url = r.request().url();
+      return lost.has(url) ? r.continue() : (lost.add(url), r.abort('connectionreset'));
+    });
+    await p.reload();
+    await p.waitForSelector('.cards button');
+    await p.waitForSelector('.map[data-ready]');
+    assert.ok(lost.size >= 3);
+    assert.equal(
+      await p.locator('.maplibregl-canvas').evaluate((e) => getComputedStyle(e).position),
+      'absolute',
+    );
+  },
+);
+await visit('a map that lost its line gets the rest of itself later', phone, async (p) => {
+  const tiles: string[] = [];
+  p.on('response', (r) => r.ok() && /openfreemap.*\.pbf/.test(r.url()) && tiles.push(r.url()));
+  await p.context().setOffline(true);
+  // Closer, where nothing has been fetched yet.
+  await p.touchscreen.tap(170, 350);
+  await p.waitForTimeout(3000);
+  const before = tiles.length;
+  await p.context().setOffline(false);
+  await p.waitForTimeout(3000);
+  assert.ok(tiles.length > before);
+});
+await visit('no line, then a line again: the answer comes by itself', phone, async (p) => {
+  await type(p, 'ronda');
+  await p.locator('.found button').first().tap();
+  await p.waitForSelector('.cards button svg');
+  await p.context().setOffline(true);
+  await p.locator('.cards button').first().tap();
+  await answered(p);
+  assert.match(await p.locator('.sheet h1').innerText(), /offline/);
+  await p.context().setOffline(false);
+  await p.waitForFunction(() => /You’ll see it/.test(document.querySelector('.sheet h1')?.textContent ?? ''));
+});
 await browser.close();
 process.exit(failed ? 1 : 0);

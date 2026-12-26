@@ -534,5 +534,16 @@ export class Stage {
       { signal },
     );
     addEventListener('resize', () => this.draw(), { signal });
+    // The line is back: what it cost comes after all.
+    addEventListener(
+      'online',
+      () => {
+        this.around.again();
+        this.photos.again();
+        if (this.lost) this.climb(this.wanted!);
+        this.draw();
+      },
+      { signal },
+    );
   }
 }

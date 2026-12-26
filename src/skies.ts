@@ -1,3 +1,4 @@
+import { again } from './again';
 import { turn } from './geo';
 
 type Packed = {
@@ -16,7 +17,7 @@ const FILES = import.meta.glob<{ default: Packed }>('./data/20*.json');
 
 /** The weather along one path, and the towns worth the trip. */
 export async function loadSkies(date: string): Promise<Skies> {
-  const { runs, clear, picks } = (await FILES[`./data/${date}.json`]()).default;
+  const { runs, clear, picks } = (await again(FILES[`./data/${date}.json`])).default;
   const odds = Uint8Array.from(atob(clear), (c) => c.charCodeAt(0));
   const rows = new Map<number, { from: number; count: number; at: number }[]>();
   for (let i = 0, at = 0; i < runs.length; i += 3) {

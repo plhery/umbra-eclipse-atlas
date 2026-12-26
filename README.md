@@ -16,6 +16,7 @@ Type a hotel, a beach or an address, and see whether you will see the eclipse fr
 npm install
 npm run dev     # the server on 4180, Vite in front of it
 npm test
+node tests/visit.ts # a visitor by keyboard, one by phone, in Chrome, on the site on 4180
 npm run build
 npm start       # serves dist/ and the squares on 4180
 ```
